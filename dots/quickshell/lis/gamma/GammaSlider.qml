@@ -7,8 +7,12 @@ ColumnLayout {
 
     property string label: "Label"
     property real value: 1
-    readonly property real from: 0.1
-    readonly property real to: 2
+    property real from: 0.1
+    property real to: 2
+    property real snap: 0.01
+    property real keyStep: 0.02
+    property int decimals: 2
+    property string suffix: ""
 
     signal moved(real value)
     signal released(real value)
@@ -16,9 +20,13 @@ ColumnLayout {
     spacing: 6
     Layout.fillWidth: true
 
+    function snapped(v: real): real {
+        return Number((Math.round(Math.max(root.from, Math.min(root.to, v)) / root.snap) * root.snap).toFixed(root.decimals))
+    }
+
     // Like a drag; releasing the key is the release
     function stepped(direction: int): real {
-        return Math.round(Math.max(root.from, Math.min(root.to, root.value + direction * 0.02)) * 100) / 100
+        return root.snapped(root.value + direction * root.keyStep)
     }
 
     activeFocusOnTab: true
@@ -40,7 +48,7 @@ ColumnLayout {
         }
 
         Text {
-            text: root.value.toFixed(2)
+            text: root.value.toFixed(root.decimals) + root.suffix
             color: Theme.adapt("#999999")
             font.pixelSize: 12
         }
@@ -85,7 +93,7 @@ ColumnLayout {
 
             function valueFromX(mx) : real {
                 var ratio = Math.max(0, Math.min(mx, width)) / width;
-                return Math.round((root.from + ratio * (root.to - root.from)) * 100) / 100;
+                return root.snapped(root.from + ratio * (root.to - root.from));
             }
 
             anchors.fill: parent

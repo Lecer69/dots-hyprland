@@ -90,6 +90,8 @@ bash install.sh
 
 Choose the **install** option from the menu, or run `bash install.sh --install`. It asks all its questions first, then installs on its own. `bash install.sh --help` lists the other options, like `--yes` to install without any questions. The packages it installs are listed in `packages/`, and the output of each run is saved to `~/.cache/dots-hyprland/install.log`.
 
+If some of those packages were already on your system as dependencies of something else, pacman can remove them later along with that package or as orphans (`pacman -Qdtq`). `bash install.sh --mark-explicit` marks every installed package from `packages/`, AUR ones included, as explicitly installed (`sudo pacman -D --asexplicit`).
+
 ## Updating
 
 ```bash

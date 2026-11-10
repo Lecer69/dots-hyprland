@@ -11,6 +11,7 @@ Rectangle {
     property real brightness: 1.0
     property real contrast: 1.0
     property real saturation: 1.0
+    property real temperature: 6500
 
     signal applyRequested()
     signal removeRequested()
@@ -25,6 +26,8 @@ Rectangle {
             parts.push("G " + root.gamma.toFixed(1));
         if (Math.abs(root.saturation - 1.0) > 0.001)
             parts.push("S " + root.saturation.toFixed(1));
+        if (root.temperature !== 6500)
+            parts.push(root.temperature + " K");
         return parts.length > 0 ? parts.join("  ·  ") : "default";
     }
 

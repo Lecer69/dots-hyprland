@@ -55,7 +55,7 @@ Item {
             root.rescanAll = true
             return
         }
-        root.scanningItems = items.length > 0 ? items : ["pacman", "coredumps", "yay", "trash", "thumbnails", "crashes"]
+        root.scanningItems = items.length > 0 ? items : ["pacman", "debug", "coredumps", "yay", "trash", "thumbnails", "crashes"]
         scanner.command = ["bash", root.script, "scan", String(root.keep)].concat(items)
         scanner.running = true
     }
@@ -130,7 +130,7 @@ Item {
         }
     }
 
-    // pkexec exits 126 when dismissed, 127 when not allowed; cleanup.sh exits 3 when pacman or yay held a cache
+    // pkexec exits 126 when dismissed, 127 when not allowed; cleanup.sh exits 3 when it skipped something pacman or yay was busy with
     Process {
         id: cleaner
 
@@ -149,7 +149,7 @@ Item {
             else if (code === 1)
                 root.status = "Some files couldn't be deleted"
             else if (code === 3)
-                root.status = "Done, but skipped a cache pacman or yay was using"
+                root.status = "Done, but skipped what pacman or yay was busy with"
             else
                 root.status = "Cleanup failed"
             if (code !== 0 && cleanerErrors.text.trim() !== "")
@@ -224,6 +224,14 @@ Item {
                         root.scan(["pacman"])
                     }
                 }
+            }
+            CheckRow {
+                label: "Debug Packages"
+                description: "Debug symbols built with AUR packages, uninstalled" + ((root.sizes.debug?.count ?? 0) > 0 ? " (" + root.sizes.debug.count + ")" : "")
+                value: root.sizeText("debug")
+                checked: root.isSelected("debug")
+                enabled: !root.cleaning
+                onToggled: v => root.setSelected("debug", v)
             }
             CheckRow {
                 label: "Core Dumps"

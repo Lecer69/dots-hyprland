@@ -6,7 +6,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import qs.settings.data
 
-// The one wl-gammactl-rust that holds the screens' gamma: Color Settings' values, scaled by the night light
+// The one wl-gammactl-rust that holds the screens' gamma: Color Settings' values, adjusted by the night light
 Singleton {
     id: root
 
@@ -14,8 +14,9 @@ Singleton {
     property real brightness: 1.0
     property real contrast: 1.0
     property real saturation: 1.0
+    property real temperature: 6500
 
-    // { id, name, gamma, brightness, contrast, saturation }
+    // { id, name, gamma, brightness, contrast, saturation, temperature }
     property var presets: []
     property bool _loaded: false
 
@@ -25,21 +26,28 @@ Singleton {
         SettingsData.s.nightLight.enabled = !SettingsData.s.nightLight.enabled;
     }
 
+    // Shifts add up in mireds, so the night light's own value shows when Color Settings is at 6500 K
+    function _combinedTemperature(night: real): real {
+        const mired = 1e6 / root.temperature + 1e6 / night - 1e6 / 6500;
+        return Math.round(Math.max(1700, Math.min(25000, 1e6 / mired)));
+    }
+
     function apply(): void {
-        const night = root.nightLight ? SettingsData.s.nightLight : { gamma: 1, brightness: 1, contrast: 1, saturation: 1 };
+        const night = root.nightLight ? SettingsData.s.nightLight : { gamma: 1, brightness: 1, contrast: 1, saturation: 1, temperature: 6500 };
         const values = {
-            "-g": root.gamma * night.gamma,
-            "-b": root.brightness * night.brightness,
-            "-c": root.contrast * night.contrast,
-            "-s": root.saturation * night.saturation
+            "-g": (root.gamma * night.gamma).toFixed(2),
+            "-b": (root.brightness * night.brightness).toFixed(2),
+            "-c": (root.contrast * night.contrast).toFixed(2),
+            "-s": (root.saturation * night.saturation).toFixed(2),
+            "-t": root._combinedTemperature(night.temperature).toString()
         };
         const flags = Object.keys(values);
         applyProc.running = false;
         // Neutral needs no process, and stopping it restores the screens
-        if (flags.every(f => values[f] === 1))
+        if (flags.every(f => Number(values[f]) === (f === "-t" ? 6500 : 1)))
             return;
 
-        applyProc.command = ["wl-gammactl-rust"].concat(...flags.map(f => [f, values[f].toFixed(2)]));
+        applyProc.command = ["wl-gammactl-rust"].concat(...flags.map(f => [f, values[f]]));
         applyProc.running = true;
     }
 
@@ -48,6 +56,7 @@ Singleton {
         root.brightness = 1.0;
         root.contrast = 1.0;
         root.saturation = 1.0;
+        root.temperature = 6500;
         root.apply();
     }
 
@@ -62,7 +71,8 @@ Singleton {
             gamma: root.gamma,
             brightness: root.brightness,
             contrast: root.contrast,
-            saturation: root.saturation
+            saturation: root.saturation,
+            temperature: root.temperature
         };
         root.presets = [preset].concat(root.presets);
         root.savePresets();
@@ -82,6 +92,7 @@ Singleton {
         root.brightness = preset.brightness;
         root.contrast = preset.contrast;
         root.saturation = preset.saturation;
+        root.temperature = preset.temperature ?? 6500;
         root.apply();
     }
 
@@ -106,7 +117,7 @@ Singleton {
     // Every value the night light uses; a slider writes each step, so it applies once they settle
     readonly property string _nightValues: {
         const n = SettingsData.s.nightLight;
-        return [n.enabled, n.gamma, n.brightness, n.contrast, n.saturation].join();
+        return [n.enabled, n.gamma, n.brightness, n.contrast, n.saturation, n.temperature].join();
     }
 
     on_NightValuesChanged: applyTimer.restart()

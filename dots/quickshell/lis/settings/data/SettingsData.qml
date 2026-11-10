@@ -57,9 +57,10 @@ Singleton {
                 property bool keepNotificationHistory: false
             }
 
-            // wl-gammactl-rust's values; they scale what Color Settings has set
+            // wl-gammactl-rust's values; they scale what Color Settings has set, and the temperature warms it further
             property JsonObject nightLight: JsonObject {
                 property bool enabled: false
+                property int temperature: 4000
                 property real brightness: 1.0
                 property real contrast: 0.9
                 property real gamma: 1.0

@@ -120,6 +120,15 @@ ScrollView {
             }
         }
         SettingRow {
+            label: "Temperature"
+            description: "Lower is warmer; 6500 K is neutral"
+            FloatSlider {
+                from: 1700; to: 6500; stepSize: 100; decimals: 0; suffix: " K"
+                value: SettingsData.s.nightLight.temperature
+                onChanged: v => SettingsData.s.nightLight.temperature = v
+            }
+        }
+        SettingRow {
             label: "Brightness"
             FloatSlider {
                 from: 0.6; to: 1.2; stepSize: 0.01; decimals: 2
@@ -145,7 +154,6 @@ ScrollView {
         }
         SettingRow {
             label: "Saturation"
-            description: "Lower cuts blue light the most"
             FloatSlider {
                 from: 0.2; to: 1.2; stepSize: 0.01; decimals: 2
                 value: SettingsData.s.nightLight.saturation

@@ -124,6 +124,24 @@ Rectangle {
             }
         }
 
+        GammaSlider {
+            label: "Temperature"
+            from: 1700
+            to: 10000
+            snap: 50
+            keyStep: 100
+            decimals: 0
+            suffix: " K"
+            value: GammaService.temperature
+            onMoved: function(v) {
+                GammaService.temperature = v;
+            }
+            onReleased: function(v) {
+                GammaService.temperature = v;
+                GammaService.apply();
+            }
+        }
+
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -258,6 +276,7 @@ Rectangle {
                                 brightness: modelData.brightness
                                 contrast: modelData.contrast
                                 saturation: modelData.saturation
+                                temperature: modelData.temperature ?? 6500
                                 onApplyRequested: GammaService.applyPreset(presetId)
                                 onRemoveRequested: GammaService.removePreset(presetId)
 

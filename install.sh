@@ -18,7 +18,7 @@ dots-hyprland installer
 
 Usage: $(basename "${BASH_SOURCE[0]}") [OPTIONS]
 
-Without --install, --update or --backup, you will be prompted to choose
+Without --install, --update, --backup or --mark-explicit, you will be prompted to choose
 [i]nstall or [u]pdate after launch.
 
 Options:
@@ -27,6 +27,10 @@ Options:
                       install packages the dots need that you don't have
   --backup            Only back up existing config (everything an install
                       replaces) and exit, no install/update
+  --mark-explicit     Mark the installed packages from packages/ (repo and AUR)
+                      as explicitly installed (sudo pacman -D --asexplicit), so
+                      removing another package or cleaning orphans
+                      (pacman -Qdtq) doesn't remove them, and exit
   -y, --yes           Don't ask anything: take the default answer (the capital
                       letter) to every question, and run pacman and the AUR
                       helper with --noconfirm
@@ -48,12 +52,13 @@ Examples:
   $(basename "${BASH_SOURCE[0]}") --skip-backup     # skip backup step
   $(basename "${BASH_SOURCE[0]}") --no-packages     # only sync dotfiles, no package install
   $(basename "${BASH_SOURCE[0]}") --backup          # take a backup only, don't install/update
+  $(basename "${BASH_SOURCE[0]}") --mark-explicit   # keep the dots' packages from counting as orphans
 EOF
 }
 
 set_mode() {
     if [[ -n "$MODE" && "$MODE" != "$1" ]]; then
-        echo "Use only one of --install, --update and --backup." >&2
+        echo "Use only one of --install, --update, --backup and --mark-explicit." >&2
         exit 1
     fi
     MODE="$1"
@@ -69,6 +74,9 @@ for arg in "$@"; do
             ;;
         --backup)
             set_mode backup
+            ;;
+        --mark-explicit)
+            set_mode explicit
             ;;
         -y|--yes)
             ASSUME_YES=1
@@ -314,6 +322,28 @@ hypr_preserved_text() {
     local text
     text="$(printf 'hypr/%s, ' "${HYPR_PRESERVE_ITEMS[@]}")"
     echo "${text%, }"
+}
+
+# Prints the installed packages that satisfy the given names (quickshell-git
+# for quickshell), each once. Names that aren't installed are left out
+installed_packages() {
+    [[ $# -gt 0 ]] || return 0
+
+    local pkg
+    local -A missing=()
+    local -a present=()
+
+    while IFS= read -r pkg; do
+        missing[$pkg]=1
+    done < <(missing_packages "$@")
+
+    for pkg in "$@"; do
+        [[ -n "${missing[$pkg]:-}" ]] || present+=("$pkg")
+    done
+    [[ ${#present[@]} -gt 0 ]] || return 0
+
+    # pacman -Q resolves a provided name to the package that provides it
+    pacman -Qq "${present[@]}" 2>/dev/null | sort -u
 }
 
 # Questions, all asked before the install starts so it can run on its own
@@ -988,6 +1018,49 @@ do_backup_only() {
     success "Backup done!"
 }
 
+# Mark-explicit
+do_mark_explicit() {
+    load_package_lists
+
+    step "Marking the dots' packages as explicitly installed"
+
+    local -a installed
+    mapfile -t installed < <(installed_packages "${PACMAN_PACKAGES[@]}" "${AUR_PACKAGES[@]}" "${OPTIONAL_PACKAGES[@]}")
+    if [[ ${#installed[@]} -eq 0 ]]; then
+        warn "None of the packages in packages/ are installed. Run the installer with --install first."
+        return
+    fi
+
+    local pkg
+    local -A as_deps=()
+    local -a targets=()
+
+    while IFS= read -r pkg; do
+        as_deps[$pkg]=1
+    done < <(pacman -Qqd 2>/dev/null)
+
+    for pkg in "${installed[@]}"; do
+        [[ -n "${as_deps[$pkg]:-}" ]] && targets+=("$pkg")
+    done
+
+    if [[ ${#targets[@]} -eq 0 ]]; then
+        success "All ${#installed[@]} installed packages from packages/ are already marked as explicitly installed."
+        return
+    fi
+
+    info "Installed as dependencies: ${targets[*]}"
+    if ! confirm "Mark these ${#targets[@]} package(s) as explicitly installed?" y; then
+        info "Nothing changed."
+        exit 0
+    fi
+
+    ensure_sudo
+    run_with_retry sudo pacman -D --asexplicit "${targets[@]}" || die "Marking the packages as explicitly installed failed."
+
+    echo
+    success "Marked ${#targets[@]} package(s) as explicitly installed."
+}
+
 # Update path
 # What the Dots Updater page calls dots-update.sh's steps
 updater_step_label() {
@@ -1159,6 +1232,9 @@ main() {
             ;;
         backup)
             do_backup_only
+            ;;
+        explicit)
+            do_mark_explicit
             ;;
     esac
 }
