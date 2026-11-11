@@ -8,6 +8,7 @@ import Quickshell.Services.Pipewire
 import qs.settings.data
 import qs.common
 import qs.gamma
+import qs.notification
 
 Grid {
     id: root
@@ -228,9 +229,9 @@ Grid {
                 antialiasing: true
                 sourceSize: Qt.size(16, 16)
 
-                source: SettingsData.s.general.notificationsEnabled ? "../icons/notification.svg" : "../icons/notification-off.svg"
+                source: NotificationState.dnd ? "../icons/notification-off.svg" : "../icons/notification.svg"
                 fillMode: Image.PreserveAspectFit
-                opacity: SettingsData.s.general.notificationsEnabled ? 1.0 : 0.5
+                opacity: NotificationState.dnd ? 0.5 : 1.0
 
                 Behavior on opacity { NumberAnimation { duration: 120 } }
             }
@@ -243,7 +244,7 @@ Grid {
                     if (mouse.button === Qt.RightButton) {
                         notificationCenterWindow.shown = true
                     } else {
-                        SettingsData.s.general.notificationsEnabled = !SettingsData.s.general.notificationsEnabled
+                        NotificationState.toggle()
                     }
                 }
             }

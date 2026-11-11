@@ -16,13 +16,10 @@ Rectangle {
     property string query: ""
     property bool isClipboard: query.startsWith(":")
     property bool isEmoji: query.startsWith(";")
+    property bool isWeb: query.startsWith("?")
+    readonly property bool isPrefixed: isClipboard || isEmoji || isWeb
 
-    property string cleanQuery: {
-        if (isClipboard) return query.slice(1)
-        if (isEmoji) return query.slice(1)
-
-        return query
-    }
+    property string cleanQuery: isPrefixed ? query.slice(1) : query
 
     // Picked: the card swells and fades instead of folding up
     property bool launching: false
@@ -89,16 +86,21 @@ Rectangle {
     function evalMath(expr) {
         if (expr.trim() === "") return null
 
-        if (!/^[\d\s\+\-\*\/\%\^\(\)\.\,sqrtceilfloorlogabsroundpiePIE]+$/i.test(expr)) return null
+        // "20% of 300"
+        const percent = /^\s*([\d.]+)\s*%\s*of\s*([\d.]+)\s*$/i.exec(expr)
+        if (percent) expr = percent[1] + "/100*" + percent[2]
+
+        if (!/^[\d\s\+\-\*\/\%\^\(\)\.sqrtceilfloorlognabsroundpiePIE]+$/i.test(expr)) return null
 
         try {
-            // Math functions to their JS names
+            // Math functions to their JS names; log is base 10, ln natural
             const sanitized = expr
                 .replace(/sqrt/gi, "Math.sqrt")
                 .replace(/ceil/gi,  "Math.ceil")
                 .replace(/floor/gi, "Math.floor")
                 .replace(/round/gi, "Math.round")
-                .replace(/log/gi,   "Math.log")
+                .replace(/\blog\b/gi, "Math.log10")
+                .replace(/\bln\b/gi,  "Math.log")
                 .replace(/abs/gi,   "Math.abs")
                 .replace(/\bpi\b/gi, "Math.PI")
                 .replace(/\be\b/g,   "Math.E")
@@ -114,14 +116,77 @@ Rectangle {
     }
 
     property string mathResult: {
-        if (isClipboard || isEmoji) return ""
-        return evalMath(cleanQuery) ?? ""
+        if (isPrefixed) return ""
+        return evalMath(cleanQuery) ?? conversionResult
     }
 
     property var mathResults: {
         if (mathResult === "") return []
         return [{ isMath: true, result: mathResult, expression: cleanQuery }]
     }
+
+    // "5 km to mi", "10 usd to eur": qalc, without mixed units
+    readonly property var conversion: {
+        if (isPrefixed) return null
+        const m = /^\s*([-\d.]+\s*[^\s\d][^]*?)\s+to\s+([^\s]+)\s*$/i.exec(cleanQuery)
+        return m ? m[1] + " to -" + m[2] : null
+    }
+    property string conversionResult: ""
+
+    onConversionChanged: {
+        conversionResult = ""
+        if (conversion) qalcDebounce.restart()
+    }
+
+    Timer {
+        id: qalcDebounce
+        interval: 120
+        onTriggered: {
+            qalc.running = false
+            if (!card.conversion) return
+            qalc.asked = card.conversion
+            qalc.command = ["qalc", "-defaults", "-t", card.conversion]
+            qalc.running = true
+        }
+    }
+
+    Process {
+        id: qalc
+
+        property string asked: ""
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const result = text.trim()
+                // Unknown names come back as products of odd units
+                const odd = /[·×²³]|\bB\b/.test(result) && !/[·×²³]|\bB\b/.test(qalc.asked)
+                if (qalc.asked === card.conversion && result !== "" && /\d/.test(result) && !odd && !result.includes("\n"))
+                    card.conversionResult = result
+            }
+        }
+    }
+
+    readonly property ShellActions shellActions: ShellActions {}
+
+    property var webResults: {
+        const q = cleanQuery.trim()
+        if (!isWeb || q === "") return []
+        return [{ isAction: true, label: q, info: "Search the Web", icon: "../icons/overview/search.svg", tint: true,
+            run: () => Quickshell.execDetached(["xdg-open", "https://duckduckgo.com/?q=" + encodeURIComponent(q)]) }]
+    }
+
+    // A typed address, opened in the browser
+    property var urlResults: {
+        const q = cleanQuery.trim()
+        if (isPrefixed || q.includes(" ")) return []
+        const url = /^https?:\/\/\S+$/i.test(q) ? q
+            : /^(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.(com|org|net|io|dev|app|ir|co|uk|de|ai|me|gg|tv|xyz|edu|gov|info|so|sh|fm|to|ly)(:\d+)?(\/\S*)?$/i.test(q) ? "https://" + q
+            : ""
+        if (url === "") return []
+        return [{ isAction: true, label: url, info: "Open", icon: "../icons/overview/search.svg", tint: true, run: () => Quickshell.execDetached(["xdg-open", url]) }]
+    }
+
+    property var actionResults: isPrefixed ? [] : shellActions.search(cleanQuery)
 
     function scoreApp(e, q) {
         const name = (e.name ?? "").toLowerCase()
@@ -140,7 +205,7 @@ Rectangle {
     property var recentIds: []
 
     property var appResults: {
-        if (isClipboard || isEmoji) return []
+        if (isPrefixed) return []
         const q = cleanQuery.toLowerCase().trim()
         if (q === "") return RecentApps.entries(recentIds)
         return (DesktopEntries.applications?.values ?? [])
@@ -152,7 +217,7 @@ Rectangle {
     }
 
     property var settingResults: {
-        if (isClipboard || isEmoji || cleanQuery.trim().length < 2) return []
+        if (isPrefixed || cleanQuery.trim().length < 2) return []
         return SettingsIndex.search(SettingsIndex.entries, cleanQuery).slice(0, 5)
     }
 
@@ -169,10 +234,21 @@ Rectangle {
         return emojiList.filter(e => e.toLowerCase().includes(q)).slice(0, 120)
     }
 
+    // Shell actions go before apps that match less well
+    property var appAndActionResults: {
+        const q = cleanQuery.toLowerCase().trim()
+        const strongApps = appResults.filter(e => scoreApp(e, q) >= 100)
+        const weakApps = appResults.filter(e => scoreApp(e, q) < 100)
+        const strongActions = actionResults.filter(a => a.score >= 90)
+        const weakActions = actionResults.filter(a => a.score < 90)
+        return q === "" ? appResults : [...strongApps, ...strongActions, ...weakApps, ...weakActions]
+    }
+
     property var results: {
         if (isClipboard) return clipResults
         if (isEmoji)     return emojiResults
-        return [...mathResults, ...appResults, ...settingResults]
+        if (isWeb)       return webResults
+        return [...urlResults, ...mathResults, ...appAndActionResults, ...settingResults]
     }
 
     width: 520

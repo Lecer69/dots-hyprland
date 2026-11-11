@@ -30,7 +30,7 @@ OverviewCard {
             const day = new Date(root.now.getFullYear(), root.now.getMonth(), root.now.getDate() + i);
             const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : Qt.formatDate(day, "ddd d");
             for (const note of calendar.notesFor(day))
-                list.push({ label: label, text: note.text });
+                list.push({ label: label, text: (note.time ? note.time + "  " : "") + note.text });
         }
         return list;
     }

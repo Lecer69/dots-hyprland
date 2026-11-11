@@ -7,51 +7,71 @@ import qs.settings.data
 QtObject {
     id: root
 
-    property ListModel model: ListModel {}
+    // Newest first: { uid, appName, summary, body, appIcon, image, timestamp, transient }
+    property var entries: []
+
+    // By app, the most recent first: { appName, appIcon, entries }
+    readonly property var groups: {
+        const byApp = {}
+        const out = []
+        for (const e of root.entries) {
+            const name = e.appName ?? ""
+            let group = byApp[name]
+            if (!group) {
+                group = byApp[name] = { appName: name, appIcon: e.appIcon ?? "", entries: [] }
+                out.push(group)
+            }
+            group.entries.push(e)
+        }
+        return out
+    }
 
     // Older entries drop off past this
     readonly property int maxEntries: 100
-    // Only two lines ever show
     readonly property int maxBody: 1000
     readonly property bool keep: SettingsData.s.general.keepNotificationHistory
 
     property bool _loaded: false
+    property int _nextUid: 1
 
     function add(entry): void {
+        entry.uid = root._nextUid++
         entry.body = (entry.body ?? "").slice(0, root.maxBody)
-        root.model.insert(0, entry)
-        if (root.model.count > root.maxEntries)
-            root.model.remove(root.maxEntries, root.model.count - root.maxEntries)
+        root.entries = [entry].concat(root.entries).slice(0, root.maxEntries)
         Qt.callLater(root._save)
     }
 
-    function removeAt(index: int): void {
-        root.model.remove(index)
+    function remove(uid: int): void {
+        root.entries = root.entries.filter(e => e.uid !== uid)
+        Qt.callLater(root._save)
+    }
+
+    function clearApp(appName: string): void {
+        root.entries = root.entries.filter(e => (e.appName ?? "") !== appName)
         Qt.callLater(root._save)
     }
 
     function clear(): void {
-        root.model.clear()
+        root.entries = []
         Qt.callLater(root._save)
+    }
+
+    function countSince(time: real): int {
+        return root.entries.filter(e => e.timestamp >= time).length
     }
 
     function _save(): void {
         // Never overwrite a file that hasn't been read
         if (!root.keep || !root._loaded) return
 
-        const saved = []
-        for (let i = 0; i < root.model.count; i++) {
-            const e = root.model.get(i)
-            if (e.transient) continue
-            saved.push({
-                appName: e.appName,
-                summary: e.summary,
-                body: e.body,
-                appIcon: e.appIcon,
-                image: e.image,
-                timestamp: e.timestamp
-            })
-        }
+        const saved = root.entries.filter(e => !e.transient).map(e => ({
+            appName: e.appName,
+            summary: e.summary,
+            body: e.body,
+            appIcon: e.appIcon,
+            image: e.image,
+            timestamp: e.timestamp
+        }))
         root._store.setText(JSON.stringify(saved))
     }
 
@@ -60,8 +80,9 @@ QtObject {
             const saved = JSON.parse(text)
             if (root.keep && Array.isArray(saved)) {
                 // Behind anything that arrived while reading
-                for (const e of saved.slice(0, root.maxEntries - root.model.count))
-                    root.model.append(Object.assign({ transient: false }, e))
+                const older = saved.slice(0, root.maxEntries - root.entries.length)
+                    .map(e => Object.assign({ transient: false }, e, { uid: root._nextUid++ }))
+                root.entries = root.entries.concat(older)
             }
         } catch (e) {
             console.warn("[notifications] can't parse the saved history:", e)

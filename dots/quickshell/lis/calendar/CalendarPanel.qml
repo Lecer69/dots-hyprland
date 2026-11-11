@@ -25,16 +25,30 @@ Rectangle {
     readonly property string monthLabel: monthNames[viewMonth] + " " + viewYear
     readonly property var selectedNotes: calendarState.notesFor(selectedDate)
 
-    property bool newNoteYearly: false
+    property string newNoteRepeat: "none"
 
     CalendarState {
         id: calendarState
     }
 
+    function cycleNewRepeat(): void {
+        const repeats = calendarState.repeats
+        root.newNoteRepeat = repeats[(repeats.indexOf(root.newNoteRepeat) + 1) % repeats.length]
+    }
+
     function addNote(): void {
-        calendarState.addNote(selectedDate, noteInput.text, newNoteYearly)
+        const time = calendarState.parseTime(timeInput.text)
+        if (timeInput.text.trim() !== "" && time === "") {
+            timeInput.forceActiveFocus()
+            timeInput.selectAll()
+            return
+        }
+        if (noteInput.text.trim() === "") return
+        calendarState.addNote(selectedDate, noteInput.text, newNoteRepeat, time)
         noteInput.text = ""
-        newNoteYearly = false
+        timeInput.text = ""
+        newNoteRepeat = "none"
+        noteInput.forceActiveFocus()
     }
 
     readonly property var cells: {
@@ -440,7 +454,7 @@ Rectangle {
                             activeFocusOnTab: true
                             Keys.onUpPressed: KeyNav.step(noteRow, false)
                             Keys.onDownPressed: KeyNav.step(noteRow, true)
-                            Keys.onSpacePressed: calendarState.toggleYearly(noteRow.modelData.id)
+                            Keys.onSpacePressed: calendarState.cycleRepeat(noteRow.modelData.id)
                             Keys.onDeletePressed: {
                                 if (!KeyNav.step(noteRow, true) && !KeyNav.step(noteRow, false))
                                     dayGrid.forceActiveFocus()
@@ -465,6 +479,14 @@ Rectangle {
                                 }
 
                                 Text {
+                                    visible: (noteRow.modelData.time ?? "") !== ""
+                                    text: noteRow.modelData.time ?? ""
+                                    color: Theme.textDim
+                                    font.pixelSize: 13
+                                    font.features: { "tnum": 1 }
+                                }
+
+                                Text {
                                     id: noteText
 
                                     Layout.fillWidth: true
@@ -474,31 +496,33 @@ Rectangle {
                                     wrapMode: Text.Wrap
                                 }
 
-                                // Shown when set or on hover
+                                // Shown when set or on hover; a click steps through the repeats
                                 Rectangle {
-                                    Layout.preferredWidth: yearlyLabel.implicitWidth + 16
+                                    readonly property string repeat: calendarState.repeatOf(noteRow.modelData)
+
+                                    Layout.preferredWidth: repeatLabel.implicitWidth + 16
                                     Layout.preferredHeight: 22
                                     radius: 6
-                                    opacity: noteRow.modelData.yearly || noteHover.hovered || noteRow.activeFocus ? 1 : 0
-                                    color: noteRow.modelData.yearly ? Theme.adapt("#262626") : "transparent"
+                                    opacity: repeat !== "none" || noteHover.hovered || noteRow.activeFocus ? 1 : 0
+                                    color: repeat !== "none" ? Theme.adapt("#262626") : "transparent"
 
                                     Text {
-                                        id: yearlyLabel
+                                        id: repeatLabel
 
                                         anchors.centerIn: parent
-                                        text: "Yearly"
+                                        text: parent.repeat === "none" ? "Repeat" : calendarState.repeatNames[parent.repeat]
                                         font.pixelSize: 11
-                                        color: noteRow.modelData.yearly ? Theme.adapt("#ffffff")
-                                             : yearlyHover.containsMouse ? Theme.adapt("#cccccc") : Theme.adapt("#808080")
+                                        color: parent.repeat !== "none" ? Theme.adapt("#ffffff")
+                                             : repeatHover.containsMouse ? Theme.adapt("#cccccc") : Theme.adapt("#808080")
                                     }
 
                                     MouseArea {
-                                        id: yearlyHover
+                                        id: repeatHover
 
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: calendarState.toggleYearly(noteRow.modelData.id)
+                                        onClicked: calendarState.cycleRepeat(noteRow.modelData.id)
                                     }
                                 }
 
@@ -572,37 +596,65 @@ Rectangle {
                     Keys.onEnterPressed: root.addNote()
                 }
 
-                Rectangle {
-                    id: newYearly
+                // Optional; a timed note reminds
+                TextInput {
+                    id: timeInput
 
-                    Layout.preferredWidth: newYearlyLabel.implicitWidth + 16
-                    Layout.preferredHeight: 22
-                    radius: 6
-                    color: root.newNoteYearly ? (newYearly.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626"))
-                        : newYearly.activeFocus ? Theme.border : "transparent"
-
+                    Layout.preferredWidth: 44
+                    Layout.alignment: Qt.AlignVCenter
+                    color: timeInput.text.trim() === "" || calendarState.parseTime(timeInput.text) !== "" ? Theme.text : Theme.textDim
+                    font.pixelSize: 13
+                    font.features: { "tnum": 1 }
+                    maximumLength: 5
+                    clip: true
+                    selectByMouse: true
                     activeFocusOnTab: true
-                    Keys.onSpacePressed: root.newNoteYearly = !root.newNoteYearly
-                    Keys.onReturnPressed: root.newNoteYearly = !root.newNoteYearly
-                    Keys.onEnterPressed: root.newNoteYearly = !root.newNoteYearly
 
                     Text {
-                        id: newYearlyLabel
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Time"
+                        color: Theme.textDim
+                        font.pixelSize: 13
+                        visible: timeInput.text.length === 0
+                    }
+
+                    Keys.onReturnPressed: root.addNote()
+                    Keys.onEnterPressed: root.addNote()
+                }
+
+                Rectangle {
+                    id: newRepeat
+
+                    readonly property bool set: root.newNoteRepeat !== "none"
+
+                    Layout.preferredWidth: newRepeatLabel.implicitWidth + 16
+                    Layout.preferredHeight: 22
+                    radius: 6
+                    color: newRepeat.set ? (newRepeat.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626"))
+                        : newRepeat.activeFocus ? Theme.border : "transparent"
+
+                    activeFocusOnTab: true
+                    Keys.onSpacePressed: root.cycleNewRepeat()
+                    Keys.onReturnPressed: root.cycleNewRepeat()
+                    Keys.onEnterPressed: root.cycleNewRepeat()
+
+                    Text {
+                        id: newRepeatLabel
 
                         anchors.centerIn: parent
-                        text: "Yearly"
+                        text: newRepeat.set ? calendarState.repeatNames[root.newNoteRepeat] : "Repeat"
                         font.pixelSize: 11
-                        color: root.newNoteYearly ? Theme.adapt("#ffffff")
-                             : newYearlyHover.containsMouse ? Theme.adapt("#cccccc") : Theme.adapt("#808080")
+                        color: newRepeat.set ? Theme.adapt("#ffffff")
+                             : newRepeatHover.containsMouse ? Theme.adapt("#cccccc") : Theme.adapt("#808080")
                     }
 
                     MouseArea {
-                        id: newYearlyHover
+                        id: newRepeatHover
 
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.newNoteYearly = !root.newNoteYearly
+                        onClicked: root.cycleNewRepeat()
                     }
                 }
 

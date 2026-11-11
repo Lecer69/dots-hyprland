@@ -7,8 +7,13 @@ Rectangle {
     id: root
 
     signal dismissed()
+    signal toggled()
 
     property var entry
+    property bool expanded: false
+    property bool focused: false
+    // Worth a click: the body runs past two lines
+    readonly property bool expandable: bodyText.truncated || root.expanded
 
     // The day too once it isn't today's
     readonly property string timeText: {
@@ -18,7 +23,7 @@ Rectangle {
     }
 
     radius: 8
-    color: itemHover.containsMouse || root.activeFocus ? Theme.hover : "transparent"
+    color: itemHover.containsMouse || root.focused ? Theme.hover : "transparent"
     implicitHeight: rowLayout.implicitHeight + 20
 
     MouseArea {
@@ -26,6 +31,8 @@ Rectangle {
 
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: root.expandable ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: if (root.expandable) root.toggled()
     }
 
     RowLayout {
@@ -43,7 +50,7 @@ Rectangle {
         Item {
             width: 32
             height: 32
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
             visible: iconImage.status === Image.Ready || hintImage.status === Image.Ready
 
             Image {
@@ -89,12 +96,12 @@ Rectangle {
             height: 32
             radius: 16
             color: Theme.border
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
             visible: iconImage.status !== Image.Ready && hintImage.status !== Image.Ready
 
             Text {
                 anchors.centerIn: parent
-                text: (root.entry.appName ?? "?").charAt(0).toUpperCase()
+                text: (root.entry.appName || "?").charAt(0).toUpperCase()
                 color: Theme.adapt("#999999")
                 font.pixelSize: 13
                 font.weight: Font.DemiBold
@@ -110,12 +117,15 @@ Rectangle {
                 spacing: 6
 
                 Text {
-                    text: root.entry.appName ?? ""
-                    color: Theme.adapt("#808080")
-                    font.pixelSize: 11
+                    text: root.entry.summary || root.entry.appName || ""
+                    color: Theme.text
+                    font.pixelSize: 13
                     font.weight: Font.Medium
-                    Layout.fillWidth: true
                     elide: Text.ElideRight
+                    maximumLineCount: 1
+                    wrapMode: Text.NoWrap
+                    Layout.fillWidth: true
+                    textFormat: Text.PlainText
                 }
 
                 Text {
@@ -126,18 +136,8 @@ Rectangle {
             }
 
             Text {
-                text: root.entry.summary ?? ""
-                color: Theme.text
-                font.pixelSize: 13
-                font.weight: Font.Medium
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                wrapMode: Text.NoWrap
-                Layout.fillWidth: true
-                visible: text !== ""
-            }
+                id: bodyText
 
-            Text {
                 property string cleaned: (root.entry.body ?? "")
                     .replace(/<img[^>]*>/gi, "")
                     .replace(/<[^>]*>/g, "")
@@ -147,7 +147,7 @@ Rectangle {
                 color: Theme.adapt("#999999")
                 font.pixelSize: 12
                 elide: Text.ElideRight
-                maximumLineCount: 2
+                maximumLineCount: root.expanded ? 40 : 2
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
                 visible: cleaned !== ""
@@ -158,7 +158,7 @@ Rectangle {
         Item {
             width: 24
             height: 24
-            Layout.alignment: Qt.AlignVCenter
+            Layout.alignment: Qt.AlignTop
 
             Text {
                 anchors.centerIn: parent

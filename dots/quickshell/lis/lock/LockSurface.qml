@@ -6,6 +6,8 @@ import QtQuick
 import QtQuick.Shapes
 import qs.settings.data
 import qs.bar
+import qs.tools
+import qs.notification
 
 Item {
     id: root
@@ -135,6 +137,18 @@ Item {
             }
         }
 
+        Text {
+            readonly property int count: NotificationHistory.countSince(root.context.lockedAt)
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            topPadding: 6
+            visible: count > 0
+            text: count === 1 ? "1 notification" : count + " notifications"
+            color: root.subtext0
+            opacity: 0.75
+            font.pixelSize: 14
+        }
+
         SystemClock {
             id: clock
             precision: SystemClock.Minutes
@@ -254,6 +268,7 @@ Item {
 
             Text {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: KeyboardLayout.multiple
                 text: "·"
                 color: root.overlay0
                 font {
@@ -262,6 +277,7 @@ Item {
             }
 
             Row {
+                visible: KeyboardLayout.multiple
                 spacing: 6
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -273,7 +289,7 @@ Item {
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
-                    text: root.context.keyboardLayout
+                    text: KeyboardLayout.keymap
                     color: root.subtext0
                     font {
                         pixelSize: 13

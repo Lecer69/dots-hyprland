@@ -4,6 +4,7 @@ import Quickshell.Hyprland
 import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import qs.settings.data
+import qs.common
 
 PanelWindow {
     id: root
@@ -17,6 +18,10 @@ PanelWindow {
 
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.exclusiveZone: notifModel.count > 0 ? 0 : -1
+    // Only while typing a reply
+    WlrLayershell.keyboardFocus: keyboard.mode
+
+    property Item replyCard: null
 
     // The first landscape screen (portrait ones are side monitors), else the first
     readonly property var mainScreen: Quickshell.screens.find(s => s.width >= s.height) ?? Quickshell.screens[0]
@@ -29,30 +34,34 @@ PanelWindow {
         id: server
         keepOnReload: true
         actionsSupported: true
-
-        Component.onCompleted: console.log("[Notifications] Server registered on D-Bus")
+        inlineReplySupported: true
 
         onNotification: (notif) => {
-            // No summary or body: keeps message contents out of the log
-            console.log("[Notifications] Received from", notif.appName)
+            const app = notif.appName ?? ""
+            NotificationState.noteApp(app)
+            const mode = NotificationState.mode(app)
+            if (mode === "off") return
 
-            const icon = notif.appIcon
-            const iconSource = !icon || icon === "" ? ""
-                : (icon.startsWith("/") || icon.startsWith("file://")) ? icon
-                : "image://icon/" + icon
+            if (mode !== "popup") {
+                const icon = notif.appIcon
+                const iconSource = !icon || icon === "" ? ""
+                    : (icon.startsWith("/") || icon.startsWith("file://")) ? icon
+                    : "image://icon/" + icon
 
-            NotificationHistory.add({
-                appName: notif.appName,
-                summary: notif.summary,
-                body: notif.body,
-                appIcon: iconSource,
-                // A provider's image goes with the notification; the app icon stands in
-                image: (notif.image ?? "").startsWith("image://") ? "" : (notif.image ?? ""),
-                timestamp: Date.now(),
-                transient: notif.transient
-            })
+                NotificationHistory.add({
+                    appName: app,
+                    summary: notif.summary,
+                    body: notif.body,
+                    appIcon: iconSource,
+                    // A provider's image goes with the notification; the app icon stands in
+                    image: (notif.image ?? "").startsWith("image://") ? "" : (notif.image ?? ""),
+                    timestamp: Date.now(),
+                    transient: notif.transient
+                })
+            }
 
-            if (!SettingsData.s.general.notificationsEnabled) return
+            if (mode === "center") return
+            if (NotificationState.dnd && notif.urgency !== NotificationUrgency.Critical) return
 
             if (SettingsData.s.osu.disableNotifications) {
                 const focusedAppId = ToplevelManager.activeToplevel?.appId ?? ""
@@ -82,6 +91,13 @@ PanelWindow {
         }
     }
 
+    PanelKeyboard {
+        id: keyboard
+
+        open: root.replyCard !== null
+        initialFocus: root.replyCard?.replyField ?? null
+    }
+
     ListModel {
         id: notifModel
         onCountChanged: {
@@ -102,8 +118,17 @@ PanelWindow {
         Repeater {
             model: notifModel
             delegate: NotificationCard {
+                id: card
+
                 notification: model.notif
-                onDismissed: if (index >= 0) notifModel.remove(index)
+                onDismissed: {
+                    if (root.replyCard === card) root.replyCard = null
+                    if (index >= 0) notifModel.remove(index)
+                }
+                onReplyingChanged: {
+                    if (card.replying) root.replyCard = card
+                    else if (root.replyCard === card) root.replyCard = null
+                }
             }
         }
     }

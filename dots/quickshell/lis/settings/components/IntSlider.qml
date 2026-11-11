@@ -12,6 +12,8 @@ Row {
     property int to: 100
     property int stepSize: 1
     property string suffix: ""
+    // value -> text, in place of value + suffix
+    property var format: null
 
     signal changed(int v)
 
@@ -104,7 +106,7 @@ Row {
         width: 44
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignRight
-        text: root.value + root.suffix
+        text: root.format ? root.format(root.value) : root.value + root.suffix
         font.pixelSize: 12
         color: Theme.adapt("#999999")
     }

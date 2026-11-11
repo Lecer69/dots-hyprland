@@ -11,6 +11,8 @@ Item {
     property bool isEmoji: false
     property bool isMath: false
     property bool isSetting: false
+    // A shell action, command, web search, address or file: { label, info, icon, tint, run }
+    property bool isAction: false
     property bool highlighted: false
 
     signal entered()
@@ -103,9 +105,10 @@ Item {
 
         Icon {
             visible: !row.isClipboard && !row.isEmoji && !row.isMath
-            tint: row.isSetting
+            tint: row.isSetting || (row.isAction && row.entry.tint)
             source: {
                 if (row.isSetting) return "../icons/settings.svg"
+                if (row.isAction) return row.entry.icon
                 return !row.isClipboard && (row.entry?.icon ?? "") !== "" ? "image://icon/" + row.entry.icon : ""
             }
             width: 18
@@ -199,7 +202,7 @@ Item {
             text: {
                 if (row.isMath) return row.entry.result
                 if (row.isEmoji) return row.emojiLine.slice(row.emoji.length + 1)
-                if (row.isSetting) return row.entry.label
+                if (row.isSetting || row.isAction) return row.entry.label
                 if (!row.isClipboard) return row.entry?.name ?? ""
                 if (row.isImage) return "Image"
                 return ClipboardHistory.textOf(row.clipLine).slice(0, 120)
@@ -219,6 +222,7 @@ Item {
         Text {
             readonly property string info: {
                 if (row.isMath) return "Click to Copy"
+                if (row.isAction) return row.entry.info
                 if (row.isSetting) return row.entry.section !== "" ? row.entry.pageName + " · " + row.entry.section : row.entry.pageName
                 if (row.isImage) return row.imageInfo.width + "×" + row.imageInfo.height + " · " + row.imageInfo.size
                 if (!row.isClipboard && !row.isEmoji) return row.entry?.genericName ?? ""

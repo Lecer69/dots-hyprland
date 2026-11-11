@@ -2,7 +2,6 @@ pragma ComponentBehavior: Bound
 
 import Quickshell
 import Quickshell.Io
-import Quickshell.Hyprland
 import Quickshell.Services.Pam
 import QtQuick
 
@@ -25,14 +24,17 @@ QtObject {
 
     // Shared by every lock surface
     readonly property string userName: Quickshell.env("USER") || "user"
-    property string keyboardLayout: "en"
-    property string _mainKeyboard: ""
 
     property string _submitted: ""
 
-    // One hyprctl call per lock; layout changes arrive as events
+    // For counting what arrived since
+    property real lockedAt: 0
+
+    // One hyprctl call per lock
     onActiveChanged: {
-        if (active) _devicesProc.running = true
+        if (!active) return
+        lockedAt = Date.now()
+        _devicesProc.running = true
     }
 
     property Process _devicesProc: Process {
@@ -44,27 +46,11 @@ QtObject {
                     const kbs = JSON.parse(devicesOut.text).keyboards ?? []
                     const kb = kbs.find(k => k.main) ?? kbs[0]
                     if (!kb) return
-                    root._mainKeyboard = kb.name
-                    root.keyboardLayout = kb.active_keymap || "en"
                     root.capsLockOn = kb.capsLock === true
                 } catch (e) {
                     console.warn("[lock] failed to read keyboard state:", e)
                 }
             }
-        }
-    }
-
-    property Connections _layoutWatcher: Connections {
-        target: Hyprland
-        enabled: root.active
-
-        function onRawEvent(event) {
-            // activelayout>>KEYBOARD,LAYOUT
-            if (event.name !== "activelayout") return
-            const comma = event.data.indexOf(",")
-            if (comma < 0) return
-            if (root._mainKeyboard.length > 0 && event.data.slice(0, comma) !== root._mainKeyboard) return
-            root.keyboardLayout = event.data.slice(comma + 1)
         }
     }
 

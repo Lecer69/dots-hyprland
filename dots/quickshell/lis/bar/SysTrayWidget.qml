@@ -107,10 +107,8 @@ Item {
                     }
 
                     onClicked: mouse => {
-                        // Real click position: apps like Discord place their menu with it
-                        const g = trayItem.mapToGlobal(mouse.x, mouse.y)
                         if (mouse.button === Qt.LeftButton) {
-                            trayItem.modelData.activate(Qt.point(g.x, g.y))
+                            trayItem.modelData.activate()
                         }
                         if (mouse.button === Qt.RightButton) {
                             contextMenu.openFor(trayItem.modelData, trayItem)

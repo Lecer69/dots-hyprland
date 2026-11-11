@@ -16,4 +16,6 @@ Singleton {
     readonly property int percent: root.available ? Math.max(0, Math.min(100, Math.round(root._device.percentage * 100))) : -100
     readonly property bool charging: root.available
         && (root._device.state === UPowerDeviceState.Charging || root._device.state === UPowerDeviceState.FullyCharged)
+    // Not "pending charge", where a charge limit holds it while plugged in
+    readonly property bool discharging: root.available && root._device.state === UPowerDeviceState.Discharging
 }

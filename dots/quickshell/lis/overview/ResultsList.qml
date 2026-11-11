@@ -48,6 +48,8 @@ Item {
             Quickshell.execDetached(["wl-copy", "--", entry.result])
         } else if (entry?.isSetting) {
             settingsWindow.openSetting(entry.page, entry.label)
+        } else if (entry?.isAction) {
+            entry.run()
         } else if (root.isEmoji) {
             const emoji = (entry ?? "").split(" ")[0]
             Quickshell.execDetached(["wl-copy", "--", emoji])
@@ -165,6 +167,7 @@ Item {
             isEmoji: typeof modelData === "string" && !modelData.includes("\t")
             isMath: modelData?.isMath ?? false
             isSetting: modelData?.isSetting ?? false
+            isAction: modelData?.isAction ?? false
             entry: modelData
             highlighted: listView.currentIndex === index
 

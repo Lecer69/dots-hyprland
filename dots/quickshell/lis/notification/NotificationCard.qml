@@ -23,6 +23,46 @@ Rectangle {
     readonly property var defaultAction: (root.notification?.actions ?? []).find(a => a.identifier === "default") ?? null
     readonly property var buttonActions: (root.notification?.actions ?? []).filter(a => a.identifier !== "default")
 
+    readonly property bool canReply: root.notification?.hasInlineReply ?? false
+    property bool replying: false
+    readonly property Item replyField: replyInput
+
+    onReplyingChanged: {
+        if (root.replying) {
+            dismissTimer.stop()
+            Qt.callLater(() => replyInput.forceActiveFocus())
+        } else if (!hoverArea.containsMouse) {
+            dismissTimer.restart()
+        }
+    }
+
+    // An untouched reply lets the keyboard go once the pointer leaves
+    HoverHandler {
+        id: cardHover
+    }
+
+    Timer {
+        interval: 700
+        running: root.replying && !cardHover.hovered && replyInput.text === ""
+        onTriggered: root.cancelReply()
+    }
+
+    function cancelReply(): void {
+        replyInput.text = ""
+        root.replying = false
+    }
+
+    function _sendReply(): void {
+        const text = replyInput.text.trim()
+        const notification = root.notification
+        if (text === "" || !notification) return
+        const resident = notification.resident
+        root.replying = false
+        // Closes it unless it's resident, destroying this card
+        notification.sendInlineReply(text)
+        if (resident) replyInput.text = ""
+    }
+
     property bool _removed: false
     function _remove() {
         if (root._removed) return
@@ -67,7 +107,7 @@ Rectangle {
         onContainsMouseChanged: {
             if (containsMouse) {
                 dismissTimer.stop()
-            } else {
+            } else if (!root.replying) {
                 dismissTimer.restart()
             }
         }
@@ -216,10 +256,36 @@ Rectangle {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            visible: root.buttonActions.length > 0
+            visible: (root.buttonActions.length > 0 || root.canReply) && !root.replying
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.preferredWidth: 1
+                Layout.horizontalStretchFactor: 1
+                implicitHeight: 28
+                radius: 6
+                visible: root.canReply
+                color: replyHover.pressed ? Theme.adapt("#333333") : replyHover.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border
+
+                Text {
+                    anchors.centerIn: parent
+                    text: "Reply"
+                    color: Theme.text
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+
+                MouseArea {
+                    id: replyHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.replying = true
+                }
+            }
 
             Repeater {
-                model: root.buttonActions.slice(0, 3)
+                model: root.buttonActions.slice(0, root.canReply ? 2 : 3)
                 delegate: Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
@@ -247,6 +313,74 @@ Rectangle {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: root._invoke(modelData)
                     }
+                }
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            visible: root.replying
+
+            Rectangle {
+                Layout.fillWidth: true
+                implicitHeight: 30
+                radius: 6
+                color: Theme.hover
+                border.color: replyInput.activeFocus ? Theme.adapt("#333333") : Theme.border
+                border.width: 1
+
+                TextInput {
+                    id: replyInput
+
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.text
+                    selectionColor: Theme.adapt("#333333")
+                    selectedTextColor: Theme.adapt("#ffffff")
+                    font.pixelSize: 12
+                    clip: true
+                    selectByMouse: true
+
+                    Keys.onReturnPressed: root._sendReply()
+                    Keys.onEnterPressed: root._sendReply()
+                    Keys.onEscapePressed: root.cancelReply()
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: replyInput.text.length === 0
+                        text: root.notification?.inlineReplyPlaceholder || "Reply"
+                        color: Theme.textDim
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        width: parent.width
+                    }
+                }
+            }
+
+            Rectangle {
+                implicitWidth: sendLabel.implicitWidth + 20
+                implicitHeight: 30
+                radius: 6
+                color: sendHover.pressed ? Theme.adapt("#333333") : sendHover.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border
+
+                Text {
+                    id: sendLabel
+                    anchors.centerIn: parent
+                    text: "Send"
+                    color: Theme.text
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+
+                MouseArea {
+                    id: sendHover
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root._sendReply()
                 }
             }
         }

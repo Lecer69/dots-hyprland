@@ -39,6 +39,14 @@ Rectangle {
         }
     }
 
+    function openPage(name: string): void {
+        const page = SettingsIndex.pages.indexOf(name)
+        if (page < 0) return
+        pager.currentIndex = page
+        search.text = ""
+        nav.forceActiveFocus()
+    }
+
     // Focusing a row's control lights it and brings it into view
     function openResult(page: int, row: Item): void {
         pager.currentIndex = page
@@ -111,9 +119,8 @@ Rectangle {
         ColumnLayout {
             id: nav
 
-            // Pager order; the bottom pages follow the top ones
-            readonly property var topPages: ["System", "General", "Bar", "Lock", "Idle", "Devices", "Phone Sync", "osu!"]
-            readonly property var bottomPages: ["Storage", "Dots Updater"]
+            readonly property var topPages: SettingsIndex.topPages
+            readonly property var bottomPages: SettingsIndex.bottomPages
 
             function shift(direction: int): void {
                 const count = nav.topPages.length + nav.bottomPages.length
@@ -235,6 +242,7 @@ Rectangle {
 
             SystemPage {}
             GeneralPage {}
+            NotificationsPage {}
             BarPage {}
             LockPage {}
             IdlePage {}

@@ -57,6 +57,21 @@ Singleton {
                 property bool keepNotificationHistory: false
             }
 
+            // On/off, the timeout and history are in general
+            property JsonObject notifications: JsonObject {
+                // ms since the epoch; Do Not Disturb until then
+                property real dndUntil: 0
+                property bool scheduleEnabled: false
+                // Minutes past midnight
+                property int scheduleFrom: 1320
+                property int scheduleTo: 420
+                // Turned off by hand during the schedule
+                property real scheduleSkipUntil: 0
+                // App name -> "popup", "center" or "off"; absent is "all"
+                property var rules: ({})
+                property var knownApps: []
+            }
+
             // wl-gammactl-rust's values; they scale what Color Settings has set, and the temperature warms it further
             property JsonObject nightLight: JsonObject {
                 property bool enabled: false
@@ -140,6 +155,26 @@ Singleton {
                 property int lockTimeout: 5
                 property int screenOffTimeout: 10
                 property int suspendTimeout: 15
+            }
+
+            property JsonObject calendar: JsonObject {
+                // A notification at a timed note's time
+                property bool reminders: true
+                // Minutes
+                property int remindBefore: 0
+                // Today's notes, once a day after unlocking
+                property bool morningSummary: true
+                // Minutes past midnight
+                property int summaryTime: 480
+            }
+
+            // This machine's battery, when it has one
+            property JsonObject battery: JsonObject {
+                // At 15% and 5%
+                property bool lowWarning: true
+                property bool suspendOnLow: false
+                // Percent
+                property int suspendLevel: 3
             }
 
             property JsonObject osu: JsonObject {

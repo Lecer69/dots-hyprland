@@ -95,12 +95,12 @@ for i = 1, 2 do
     local keys = { "Left", "Right" }
     local prefix = { "r-", "r+" }
     local descdir = { "left", "right" }
-    hl.bind("CTRL + SUPER + " .. keys[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }), {description = "Workspace: Focus " .. descdir[i]})
+    hl.bind("SUPER + CTRL + " .. keys[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }), {description = "Workspace: Focus " .. descdir[i]})
 end
 for i = 1, 2 do
     local keys = { "Left", "Right" }
     local prefix = { "m-", "m+" }
-    hl.bind("CTRL + SUPER + ALT + " .. keys[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }))
+    hl.bind("SUPER + CTRL + ALT + " .. keys[i], hl.dsp.focus({ workspace = prefix[i] .. "1" }))
 end
 --#/# bind = SUPER, Page_↑/↓,, -- Focus left/right
 for i = 1, 4 do
@@ -122,7 +122,7 @@ hl.bind("SUPER + mouse:275", hl.dsp.workspace.toggle_special("special"))
 for i = 1, 4 do
     local key = { "BracketLeft", "BracketRight", "Down", "Up" }
     local prefix = { "-1", "+1", "r-5", "r+5" }
-    hl.bind("CTRL + SUPER + " .. key[i], hl.dsp.focus({ workspace = prefix[i] }))
+    hl.bind("SUPER + CTRL + " .. key[i], hl.dsp.focus({ workspace = prefix[i] }))
 end
 
 --#!
@@ -199,7 +199,7 @@ for i = 1, 4 do
 end
 
 for i = 1, 4 do
-    local key = { "SUPER + ALT + Page_", "CTRL + SUPER + SHIFT + " }
+    local key = { "SUPER + ALT + Page_", "SUPER + CTRL + SHIFT + " }
     local keycombos = { key[1] .. "down", key[1] .. "up", key[2] .. "Right", key[2] .. "Left" }
     local prefix = { "r+", "r-", "r+", "r-" }
     hl.bind(keycombos[i], hl.dsp.window.move({ workspace = prefix[i] .. "1" }))
@@ -207,7 +207,7 @@ end
 
 hl.bind("SUPER + ALT + S",
     hl.dsp.window.move({ workspace = "special:special", follow = false }), { description = "Window: Send to scratchpad" })
-hl.bind("CTRL + SUPER + S", hl.dsp.workspace.toggle_special("special"))
+hl.bind("SUPER + CTRL + S", hl.dsp.workspace.toggle_special("special"))
 
 --#!
 --# Testing
@@ -231,7 +231,7 @@ hl.bind("CTRL + SHIFT + ALT + SUPER + R", hl.dsp.exec_cmd("reboot"),
     { description = "Session: Reboot" })
 hl.bind("CTRL + SHIFT + ALT + SUPER + L", hl.dsp.exec_cmd("systemctl poweroff"),
     { description = "Session: Shut down" })
-hl.bind("CTRL + SUPER + V", hl.dsp.exec_cmd(volumeMixer), { description = "Session: Volume mixer" })
+hl.bind("SUPER + CTRL + V", hl.dsp.global("quickshell:audio"), { description = "Shell: Volume mixer" })
 hl.bind("SUPER + CTRL + ALT + Return", hl.dsp.exec_cmd(taskManager), { description = "Session: Task manager" })
 
 hl.bind("switch:on:Lid Switch", hl.dsp.global("quickshell:lock"), { locked = true })

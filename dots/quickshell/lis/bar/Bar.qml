@@ -260,6 +260,12 @@ PanelWindow {
 
                     UtilityButtons { }
 
+                    Divider { visible: KeyboardLayout.multiple }
+
+                    KeyboardLayoutWidget {
+                        visible: KeyboardLayout.multiple
+                    }
+
                     Divider { visible: SettingsData.s.bar.showClockAndDate }
 
                     ClockWidget {

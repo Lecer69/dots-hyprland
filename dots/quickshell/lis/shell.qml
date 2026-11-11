@@ -61,6 +61,13 @@ ShellRoot {
     HypridleService {
     }
 
+    BatteryAlerts {
+    }
+
+    CalendarReminders {
+        locked: screenLock.isLocked
+    }
+
     WorkspaceOverviewLayer {
         id: workspaceOverviewLayer
     }

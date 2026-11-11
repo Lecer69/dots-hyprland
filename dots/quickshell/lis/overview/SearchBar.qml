@@ -133,6 +133,17 @@ SearchPill {
                 Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
             }
 
+            Text {
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                text: "? to search the web"
+                color: Theme.textDim
+                font.pixelSize: 11
+                opacity: input.text === "" && !bar.isClipboard && !bar.isEmoji ? 1 : 0
+                visible: opacity > 0
+                Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
+            }
+
             onTextChanged: bar.queryChanged(text)
             Keys.onReturnPressed: bar.enterPressed()
 

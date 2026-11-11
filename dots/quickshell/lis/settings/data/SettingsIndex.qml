@@ -7,6 +7,11 @@ import Quickshell
 Singleton {
     id: root
 
+    // Pager order; the bottom pages follow the top ones
+    readonly property var topPages: ["System", "General", "Notifications", "Bar", "Lock", "Idle", "Devices", "Phone Sync", "osu!"]
+    readonly property var bottomPages: ["Storage", "Dots Updater"]
+    readonly property var pages: root.topPages.concat(root.bottomPages)
+
     // The rows as last read, for the launcher: they outlast the panel
     property var entries: []
 

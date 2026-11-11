@@ -162,42 +162,6 @@ ScrollView {
         }
 
         Item { height: 16 }
-        SectionHeader { title: "Notifications" }
-
-        SettingRow {
-            label: "Enable Notifications"
-            ToggleSwitch {
-                checked: SettingsData.s.general.notificationsEnabled
-                onToggled: v => SettingsData.s.general.notificationsEnabled = v
-            }
-        }
-        SettingRow {
-            label: "Main Monitor Only"
-            description: "Show popups on the main (first landscape) monitor instead of the focused one"
-            ToggleSwitch {
-                checked: SettingsData.s.general.notificationsMainMonitorOnly
-                onToggled: v => SettingsData.s.general.notificationsMainMonitorOnly = v
-            }
-        }
-        SettingRow {
-            label: "Keep History After Restart"
-            description: "Saves notification text to ~/.local/state/lis"
-            ToggleSwitch {
-                checked: SettingsData.s.general.keepNotificationHistory
-                onToggled: v => SettingsData.s.general.keepNotificationHistory = v
-            }
-        }
-        SettingRow {
-            label: "Notification Timeout"
-            description: "Auto-dismiss after N seconds (10)"
-            IntSlider {
-                from: 1; to: 10; stepSize: 1; suffix: "s"
-                value: SettingsData.s.general.notificationTimeout
-                onChanged: v => SettingsData.s.general.notificationTimeout = v
-            }
-        }
-
-        Item { height: 16 }
         SectionHeader { title: "Clipboard" }
 
         SettingRow {

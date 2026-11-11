@@ -22,8 +22,19 @@ PanelHost {
             root.shown = true;
     }
 
+    function openPage(name: string): void {
+        root._target = { pageName: name };
+        if (root.panelShown)
+            root._openTarget();
+        else
+            root.shown = true;
+    }
+
     function _openTarget(): void {
-        root.item.openSetting(root._target.page, root._target.label);
+        if (root._target.pageName !== undefined)
+            root.item.openPage(root._target.pageName);
+        else
+            root.item.openSetting(root._target.page, root._target.label);
         root._target = null;
     }
 
