@@ -31,8 +31,10 @@ Rectangle {
         if (!isOpen) return
         launching = false
         resultsList.chosen = false
+        recentIds = RecentApps.ids
         query = initialQuery
         searchBar.setQuery(initialQuery)
+        Qt.callLater(resultsList.resetSelection)
     }
 
     // Emptied once faded, so it closes as it looked
@@ -134,10 +136,13 @@ Rectangle {
         return 0
     }
 
+    // Taken on open, so a launch doesn't reorder the list while it fades
+    property var recentIds: []
+
     property var appResults: {
         if (isClipboard || isEmoji) return []
         const q = cleanQuery.toLowerCase().trim()
-        if (q === "") return []
+        if (q === "") return RecentApps.entries(recentIds)
         return (DesktopEntries.applications?.values ?? [])
             .map(e => ({ entry: e, score: scoreApp(e, q) }))
             .filter(x => x.score > 0)

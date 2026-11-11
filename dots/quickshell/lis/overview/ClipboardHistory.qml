@@ -4,6 +4,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.settings.data
 
 // cliphist history for the launcher, kept current so the clipboard view opens instantly
 Singleton {
@@ -140,6 +141,90 @@ Singleton {
 
         root.history = { lines: lines, search: search }
         root._syncThumbs(images)
+        root._ids = lines.map(l => root.idOf(l))
+        root._listedOnce = true
+        root._track()
+    }
+
+    // cliphist keeps no dates, so entries age from when the shell first saw them: id -> ms
+    property var _ids: []
+    property bool _listedOnce: false
+    property var _seen: ({})
+    property bool _seenLoaded: false
+
+    function _track() {
+        // Both needed, or an empty list would drop the saved ages
+        if (!root._seenLoaded || !root._listedOnce) return
+        const now = Date.now()
+        const seen = {}
+        let added = false
+        for (const id of root._ids) {
+            if (root._seen[id] === undefined) added = true
+            seen[id] = root._seen[id] ?? now
+        }
+        if (added || Object.keys(seen).length !== Object.keys(root._seen).length) {
+            root._seen = seen
+            seenStore.setText(JSON.stringify(seen))
+        }
+        root._prune()
+    }
+
+    function _prune() {
+        const c = SettingsData.s.clipboard
+        if (!c.autoDelete || !root._seenLoaded || !root._listedOnce || pruneProc.running) return
+        const cutoff = Date.now() - Math.max(1, c.maxAgeDays) * 86400000
+        const old = root._ids.filter(id => root._seen[id] < cutoff)
+        if (old.length === 0) return
+        pruneProc.command = ["sh", "-c", 'printf "%s\\t\\n" "$@" | cliphist delete', "sh"].concat(old)
+        pruneProc.running = true
+    }
+
+    // The database watch picks up the deletion
+    Process {
+        id: pruneProc
+        stderr: StdioCollector { id: pruneErr }
+        onExited: code => { if (code !== 0) console.warn("[clipboard] cliphist delete failed:", pruneErr.text.trim()) }
+    }
+
+    FileView {
+        id: seenStore
+        path: Quickshell.env("HOME") + "/.local/state/lis/clipboard-ages.json"
+        blockWrites: true
+        printErrors: false
+
+        onLoaded: root._loadSeen(text())
+        onLoadFailed: error => {
+            if (error === FileViewError.FileNotFound) root._loadSeen("{}")
+            else console.warn("[clipboard] can't read clipboard-ages.json:", FileViewError.toString(error))
+        }
+    }
+
+    function _loadSeen(text) {
+        try {
+            const parsed = JSON.parse(text)
+            root._seen = parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}
+        } catch (e) {
+            root._seen = {}
+        }
+        root._seenLoaded = true
+        root._track()
+    }
+
+    // Debounced, so dragging the slider past a lower age doesn't delete on the way
+    readonly property string _pruneKey: SettingsData.s.clipboard.autoDelete + "/" + SettingsData.s.clipboard.maxAgeDays
+    on_PruneKeyChanged: pruneDelay.restart()
+
+    Timer {
+        id: pruneDelay
+        interval: 3000
+        onTriggered: root._prune()
+    }
+
+    Timer {
+        interval: 3600000
+        repeat: true
+        running: SettingsData.s.clipboard.autoDelete
+        onTriggered: root._prune()
     }
 
     // Includes the size, so a reused id can't pick up a stale thumbnail

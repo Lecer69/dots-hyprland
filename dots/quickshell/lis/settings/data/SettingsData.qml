@@ -96,6 +96,11 @@ Singleton {
                 property bool workspaceIconTint: true
             }
 
+            property JsonObject clipboard: JsonObject {
+                property bool autoDelete: false
+                property int maxAgeDays: 7
+            }
+
             property JsonObject tracking: JsonObject {
                 property bool wellbeingEnabled: true
                 property bool internetUsageEnabled: true

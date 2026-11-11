@@ -55,6 +55,7 @@ Item {
             ClipboardHistory.copy(entry ?? "")
         } else {
             entry?.execute()
+            RecentApps.record(entry)
         }
         root.chosen = true
         listView.currentItem?.launch()

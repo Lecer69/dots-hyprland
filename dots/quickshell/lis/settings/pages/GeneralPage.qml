@@ -198,6 +198,27 @@ ScrollView {
         }
 
         Item { height: 16 }
+        SectionHeader { title: "Clipboard" }
+
+        SettingRow {
+            label: "Delete Old Clipboard History"
+            description: "Removes entries copied longer ago than the age below"
+            ToggleSwitch {
+                checked: SettingsData.s.clipboard.autoDelete
+                onToggled: v => SettingsData.s.clipboard.autoDelete = v
+            }
+        }
+        SettingRow {
+            label: "Clipboard History Age"
+            description: "Days an entry is kept (7)"
+            IntSlider {
+                from: 1; to: 30; stepSize: 1; suffix: "d"
+                value: SettingsData.s.clipboard.maxAgeDays
+                onChanged: v => SettingsData.s.clipboard.maxAgeDays = v
+            }
+        }
+
+        Item { height: 16 }
         SectionHeader { title: "Tracking" }
 
         SettingRow {

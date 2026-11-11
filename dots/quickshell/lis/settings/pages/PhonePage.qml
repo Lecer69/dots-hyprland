@@ -167,7 +167,7 @@ ScrollView {
                         return "Allow only if you just asked for this on the phone";
                     if (unlockRow.state === "on")
                         return "Unlocks with its fingerprint. The first unlock after a boot still takes the password";
-                    return "Off. Turn it on in Lis App, under Setup";
+                    return "Off. Turn it on in Lis App, under Settings";
                 }
 
                 Row {

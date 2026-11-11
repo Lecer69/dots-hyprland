@@ -8,21 +8,30 @@ QtObject {
     // { id, date: "YYYY-MM-DD", text, yearly }
     property var notes: []
     property bool _loaded: false
+    // What the file holds as far as this knows, as saving fires the watcher too
+    property string _fileText: ""
 
     // Atomic writes, done before setText returns
     property FileView _store: FileView {
         path: Quickshell.env("HOME") + "/.config/lis/calendar.json"
         blockWrites: true
         printErrors: false
+        // Phone Sync replaces it
+        watchChanges: true
 
+        onFileChanged: reload()
         onLoaded: root._load(text())
         onLoadFailed: error => {
-            if (error === FileViewError.FileNotFound) root._load("[]")
-            else console.warn("[calendar] can't read calendar.json:", FileViewError.toString(error))
+            if (error !== FileViewError.FileNotFound) console.warn("[calendar] can't read calendar.json:", FileViewError.toString(error))
+            else if (!root._loaded) root._load("[]")
         }
     }
 
     function _load(text) {
+        if (root._loaded && text === root._fileText)
+            return;
+
+        root._fileText = text;
         try {
             var parsed = JSON.parse(text);
             root.notes = Array.isArray(parsed) ? parsed : [];
@@ -37,7 +46,8 @@ QtObject {
         if (!root._loaded)
             return ;
 
-        root._store.setText(JSON.stringify(root.notes));
+        root._fileText = JSON.stringify(root.notes);
+        root._store.setText(root._fileText);
     }
 
     function _pad(n: int): string {
