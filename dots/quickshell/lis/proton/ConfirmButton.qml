@@ -1,4 +1,5 @@
 import QtQuick
+import qs.common
 
 // A second click within 4 s confirms
 ListButton {

@@ -115,6 +115,12 @@ PanelFrame {
             }
 
             PanelButton {
+                visible: PhoneService.camera !== null
+                text: "Take Photo"
+                onClicked: PhoneService.snap()
+            }
+
+            PanelButton {
                 enabled: PhoneService.connected
                 text: PhoneService.ringing ? "Stop Ringing" : "Find Phone"
                 onClicked: PhoneService.ring(!PhoneService.ringing)

@@ -38,6 +38,13 @@ Singleton {
     // A connected phone that may unlock this PC
     readonly property bool canUnlock: root.phones.some(p => p.connected && p.unlock === "on")
 
+    // Photos from Snap to PC on the phone's Camera screen
+    readonly property string snapFolder: SettingsData.s.phone?.snapFolder ?? ""
+    readonly property bool snapClipboard: SettingsData.s.phone?.snapClipboard ?? true
+    readonly property string snapFolderShown: root.status?.snap?.folder ?? ""
+    // Settings hides while the folder chooser is open
+    readonly property bool pickingFolder: folderPicker.running
+
     // Only after the daemon checked a signature from the phone's hardware key
     signal unlockGranted(string by)
 
@@ -48,6 +55,8 @@ Singleton {
     property int _attempts: 0
 
     onUsbChanged: root._sendUsb()
+    onSnapFolderChanged: root._sendSnap()
+    onSnapClipboardChanged: root._sendSnap()
 
     onEnabledChanged: {
         root._attempts = 0;
@@ -108,6 +117,19 @@ Singleton {
         });
     }
 
+    // Only the phone's running camera can take one
+    function snap(): void {
+        root.transfer = "";
+        root.request({ cmd: "snap" }, reply => {
+            if (!reply.ok)
+                root.transfer = reply.error;
+        });
+    }
+
+    function pickSnapFolder(): void {
+        folderPicker.running = true;
+    }
+
     function ring(on: bool): void {
         root.request({ cmd: "ring_phone", ring: on });
     }
@@ -145,6 +167,10 @@ Singleton {
 
     function _sendUsb(): void {
         root.request({ cmd: "usb_mode", enabled: root.usb });
+    }
+
+    function _sendSnap(): void {
+        root.request({ cmd: "snap_settings", folder: root.snapFolder, clipboard: root.snapClipboard });
     }
 
     function _onLine(line: string): void {
@@ -199,6 +225,7 @@ Singleton {
                 root.refresh();
                 root._sendLock();
                 root._sendUsb();
+                root._sendSnap();
             } else {
                 root.status = null;
                 root._callbacks = {};
@@ -234,6 +261,19 @@ Singleton {
         repeat: true
         running: root.enabled && !root.installed
         onTriggered: installCheck.running = true
+    }
+
+    Process {
+        id: folderPicker
+
+        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Save photos from the phone in", "folder"]
+        stdout: StdioCollector {
+            id: pickedFolder
+        }
+        onExited: code => {
+            if (code === 0 && pickedFolder.text.trim() !== "")
+                SettingsData.s.phone.snapFolder = pickedFolder.text.trim();
+        }
     }
 
     Process {

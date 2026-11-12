@@ -34,6 +34,7 @@ QtObject {
         { label: "Displays", keywords: "monitors screens brightness", icon: "monitor", run: () => displaysWindow.shown = true },
         { label: "Color Settings", keywords: "gamma temperature", icon: "color", run: () => gammaWindow.shown = true },
         { label: "Proton", keywords: "games steam", icon: "gamepad", run: () => protonWindow.shown = true },
+        { label: "Hyprland", keywords: "custom keybinds execs env autostart", icon: "file-code", run: () => hyprCustomWindow.shown = true },
         { label: "Task Manager", keywords: "processes", icon: "taskmanager", run: () => taskManagerWindow.shown = true },
         { label: "Battery & Power", keywords: "power profile", icon: "battery", run: () => batteryWindow.shown = true },
         { label: "Keybinds", keywords: "cheatsheet shortcuts", icon: "cheatsheet", run: () => cheatsheetWindow.shown = true },

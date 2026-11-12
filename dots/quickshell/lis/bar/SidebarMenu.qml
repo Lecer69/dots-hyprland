@@ -141,6 +141,14 @@ Scope {
         },
         QtObject {
             property string section: "System"
+            property string label: "Hyprland"
+            property string icon: "../icons/file-code.svg"
+            property var action: () => {
+                return hyprCustomWindow.shown = true;
+            }
+        },
+        QtObject {
+            property string section: "System"
             property string label: "Settings"
             property string icon: "../icons/settings.svg"
             property var action: () => {

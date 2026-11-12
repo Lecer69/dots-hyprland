@@ -144,6 +144,9 @@ Singleton {
             property JsonObject phone: JsonObject {
                 property bool enabled: false
                 property bool usb: false
+                // Empty for ~/Pictures/Phone
+                property string snapFolder: ""
+                property bool snapClipboard: true
             }
 
             property JsonObject devices: JsonObject {

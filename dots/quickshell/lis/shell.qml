@@ -36,6 +36,7 @@ import qs.screenshot
 import qs.leftsidebar
 import qs.phone
 import qs.proton
+import qs.hyprcustom
 
 ShellRoot {
     id: root
@@ -125,6 +126,10 @@ ShellRoot {
 
     ProtonWindow {
         id: protonWindow
+    }
+
+    HyprCustomWindow {
+        id: hyprCustomWindow
     }
 
     DisplaysWindow {

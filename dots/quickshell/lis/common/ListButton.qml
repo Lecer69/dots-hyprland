@@ -1,5 +1,5 @@
 import QtQuick
-import qs.common
+
 
 // In a column of rows: Up and Down go to the button with the same text
 PanelButton {

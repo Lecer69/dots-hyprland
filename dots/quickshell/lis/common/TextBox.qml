@@ -1,5 +1,4 @@
 import QtQuick
-import qs.common
 
 // Escape goes back to `original` first, then closes the panel
 Rectangle {
@@ -8,6 +7,8 @@ Rectangle {
     property alias text: field.text
     property string original: ""
     property string placeholder: ""
+    // In a column of rows: Up and Down go to the box with the same listRow
+    property string listRow: ""
 
     signal editingFinished
     signal accepted
@@ -25,6 +26,8 @@ Rectangle {
     TextInput {
         id: field
 
+        readonly property string listRow: root.listRow
+
         anchors.fill: parent
         anchors.leftMargin: 10
         anchors.rightMargin: 10
@@ -41,6 +44,8 @@ Rectangle {
         onAccepted: root.accepted()
         Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && field.text !== root.original
         Keys.onEscapePressed: field.text = root.original
+        Keys.onUpPressed: event => event.accepted = root.listRow !== "" && KeyNav.step(field, false)
+        Keys.onDownPressed: event => event.accepted = root.listRow !== "" && KeyNav.step(field, true)
 
         Text {
             anchors.fill: parent
@@ -49,6 +54,7 @@ Rectangle {
             text: root.placeholder
             color: Theme.textDim
             font.pixelSize: 12
+            elide: Text.ElideRight
         }
     }
 }

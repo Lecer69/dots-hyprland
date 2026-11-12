@@ -223,6 +223,50 @@ ScrollView {
         }
         SectionHeader {
             visible: root.usable
+            title: "Snap to PC"
+        }
+
+        SettingRow {
+            available: root.usable
+            label: "Save photos in"
+            description: {
+                const home = Quickshell.env("HOME");
+                const folder = PhoneService.snapFolderShown;
+                return folder.startsWith(home + "/") ? "~" + folder.substring(home.length) : folder;
+            }
+
+            Row {
+                spacing: 6
+
+                PanelButton {
+                    visible: PhoneService.snapFolder !== ""
+                    text: "Default"
+                    onClicked: SettingsData.s.phone.snapFolder = ""
+                }
+
+                PanelButton {
+                    text: "Change"
+                    onClicked: PhoneService.pickSnapFolder()
+                }
+            }
+        }
+
+        SettingRow {
+            available: root.usable
+            label: "Copy to the clipboard"
+            description: "As well as saving it, ready to paste"
+            ToggleSwitch {
+                checked: PhoneService.snapClipboard
+                onToggled: v => SettingsData.s.phone.snapClipboard = v
+            }
+        }
+
+        Item {
+            implicitHeight: 16
+            visible: root.usable
+        }
+        SectionHeader {
+            visible: root.usable
             title: "Phone Actions"
         }
 

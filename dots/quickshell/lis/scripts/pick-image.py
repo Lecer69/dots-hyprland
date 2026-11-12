@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # Prints the image picked in the portal's file chooser
-# After the title: "any" for any file, a pattern like "*.lisc", or "save:<name>" to pick where to save
+# After the title: "any" for any file, a pattern like "*.lisc", "save:<name>" to pick where to save,
+# or "folder" for a folder
 # Exit 1 is cancelled, 2 an error
 # The call and its answer share one D-Bus connection, or the portal closes the dialog
 
@@ -59,6 +60,8 @@ def main():
     if mode.startswith("save:"):
         method = "SaveFile"
         options["current_name"] = GLib.Variant("s", mode[len("save:"):])
+    elif mode == "folder":
+        options["directory"] = GLib.Variant("b", True)
     elif mode.startswith("*."):
         options["filters"] = GLib.Variant("a(sa(us))", [(mode, [(0, mode)])])
     elif mode != "any":

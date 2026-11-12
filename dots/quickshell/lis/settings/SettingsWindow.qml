@@ -1,5 +1,6 @@
 import QtQuick
 import qs.common
+import qs.phone
 import qs.settings.data
 
 PanelHost {
@@ -8,7 +9,7 @@ PanelHost {
     name: "settings"
     description: "Opens settings"
     // While a file chooser is open
-    hidden: ConfigTransfer.picking
+    hidden: ConfigTransfer.picking || PhoneService.pickingFolder
 
     property var _target: null
     property bool _indexing: false
