@@ -84,6 +84,8 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
+    PanelBackdrop {}
+
     // PgUp / PgDn scroll the page by most of a screen
     function scrollPage(direction) {
         const flick = pager.children[pager.currentIndex].contentItem
@@ -168,7 +170,7 @@ Rectangle {
                     anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 13
                     clip: true
@@ -230,7 +232,7 @@ Rectangle {
             Layout.preferredWidth: 1
             Layout.preferredHeight: parent.height * 0.75
             Layout.alignment: Qt.AlignVCenter
-            color: Theme.adapt("#262626")
+            color: Theme.fill("#262626")
         }
 
         StackLayout {
@@ -242,6 +244,7 @@ Rectangle {
 
             SystemPage {}
             GeneralPage {}
+            TimeDatePage {}
             NotificationsPage {}
             BarPage {}
             LockPage {}

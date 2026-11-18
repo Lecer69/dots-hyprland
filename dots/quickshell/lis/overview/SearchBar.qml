@@ -65,7 +65,7 @@ SearchPill {
             id: input
             Layout.fillWidth: true
             color: Theme.text
-            selectionColor: Theme.adapt("#444444")
+            selectionColor: Theme.fill("#444444")
             font.pixelSize: 14
             verticalAlignment: TextInput.AlignVCenter
             clip: true

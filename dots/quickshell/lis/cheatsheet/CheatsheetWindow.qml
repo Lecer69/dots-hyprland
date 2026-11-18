@@ -23,6 +23,8 @@ PanelHost {
         border.width: 1
         border.color: Theme.border
 
+        PanelBackdrop {}
+
         readonly property real headerHeight: 56
         readonly property real headerGap: 8
         readonly property real contentMargins: 24

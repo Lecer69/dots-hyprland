@@ -40,7 +40,7 @@ Rectangle {
         height: 16
         radius: width / 2
         color: root.task.done ? Theme.text : "transparent"
-        border.color: root.task.done ? Theme.text : Theme.adapt("#4a4a4a")
+        border.color: root.task.done ? Theme.text : Theme.fill("#4a4a4a")
         border.width: 1.5
     }
 

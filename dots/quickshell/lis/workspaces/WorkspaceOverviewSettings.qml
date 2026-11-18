@@ -23,7 +23,7 @@ Singleton {
     property color backgroundBorderColor: Theme.border
     property color workspaceColor: Theme.hover
     property color workspaceHoverColor: Theme.border
-    property color workspaceHoverBorderColor: Theme.adapt("#2a2a2a")
+    property color workspaceHoverBorderColor: Theme.fill("#2a2a2a")
     property color windowOverlayColor: Theme.adapt("#330f0f0f")
     property color windowOverlayHoverColor: Theme.adapt("#4a1c1c1c")
     property color windowOverlayPressColor: Theme.adapt("#803a3a3a")

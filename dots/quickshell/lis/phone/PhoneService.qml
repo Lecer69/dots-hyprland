@@ -30,6 +30,15 @@ Singleton {
     property string transfer: ""
 
     readonly property bool usb: SettingsData.s.phone?.usb ?? false
+    // The relay server: the phone learns it from here, so it's only typed in once
+    readonly property string relayHost: SettingsData.s.phone?.relayHost ?? ""
+    readonly property int relayPort: SettingsData.s.phone?.relayPort ?? 47421
+    readonly property string relayPassword: SettingsData.s.phone?.relayPassword ?? ""
+    // "off", "connecting", "on" or "error"
+    readonly property string relayState: root.status?.relay?.state ?? "off"
+    readonly property string relayError: root.status?.relay?.error ?? ""
+    // Files, the camera and photos are off on a relayed connection
+    readonly property bool relayed: root.phone?.relayed === true
     readonly property bool usbForwarding: root.status?.usb?.forwarding === true
     readonly property bool ringing: root.phone?.ringing === true
     // { id, name, command }; a phone only ever gets the names
@@ -55,6 +64,9 @@ Singleton {
     property int _attempts: 0
 
     onUsbChanged: root._sendUsb()
+    onRelayHostChanged: root._sendRelay()
+    onRelayPortChanged: root._sendRelay()
+    onRelayPasswordChanged: root._sendRelay()
     onSnapFolderChanged: root._sendSnap()
     onSnapClipboardChanged: root._sendSnap()
 
@@ -169,6 +181,10 @@ Singleton {
         root.request({ cmd: "usb_mode", enabled: root.usb });
     }
 
+    function _sendRelay(): void {
+        root.request({ cmd: "relay_settings", host: root.relayHost, port: root.relayPort, password: root.relayPassword });
+    }
+
     function _sendSnap(): void {
         root.request({ cmd: "snap_settings", folder: root.snapFolder, clipboard: root.snapClipboard });
     }
@@ -225,6 +241,7 @@ Singleton {
                 root.refresh();
                 root._sendLock();
                 root._sendUsb();
+                root._sendRelay();
                 root._sendSnap();
             } else {
                 root.status = null;

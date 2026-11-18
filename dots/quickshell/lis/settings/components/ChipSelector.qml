@@ -35,7 +35,7 @@ Flow {
             height: 28
             width: label.implicitWidth + 20
             radius: 6
-            color: active ? (root.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626")) : "transparent"
+            color: active ? (root.activeFocus ? Theme.fill("#333333") : Theme.fill("#262626")) : "transparent"
 
             Text {
                 id: label

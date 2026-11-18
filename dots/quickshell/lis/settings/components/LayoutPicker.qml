@@ -43,7 +43,7 @@ ColumnLayout {
             anchors.rightMargin: 12
             verticalAlignment: TextInput.AlignVCenter
             color: Theme.text
-            selectionColor: Theme.adapt("#333333")
+            selectionColor: Theme.fill("#333333")
             selectedTextColor: Theme.adapt("#ffffff")
             font.pixelSize: 13
             clip: true

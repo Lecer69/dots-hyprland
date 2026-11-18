@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Prints the image picked in the portal's file chooser
 # After the title: "any" for any file, a pattern like "*.lisc", "save:<name>" to pick where to save,
-# or "folder" for a folder
+# "folder" for a folder, or "video" for a video
 # Exit 1 is cancelled, 2 an error
 # The call and its answer share one D-Bus connection, or the portal closes the dialog
 
@@ -62,6 +62,12 @@ def main():
         options["current_name"] = GLib.Variant("s", mode[len("save:"):])
     elif mode == "folder":
         options["directory"] = GLib.Variant("b", True)
+    elif mode == "video":
+        video_types = ["video/mp4", "video/webm", "video/x-matroska", "video/quicktime", "image/gif"]
+        options["filters"] = GLib.Variant("a(sa(us))", [("Videos", [(1, t) for t in video_types])])
+        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
+        if videos and os.path.isdir(videos):
+            options["current_folder"] = GLib.Variant("ay", videos.encode() + b"\0")
     elif mode.startswith("*."):
         options["filters"] = GLib.Variant("a(sa(us))", [(mode, [(0, mode)])])
     elif mode != "any":

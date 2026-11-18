@@ -159,7 +159,7 @@ PanelFrame {
             Layout.fillWidth: true
             implicitHeight: 1
             visible: powerRow.visible || batteryRow.visible || phoneRow.visible
-            color: Theme.adapt("#262626")
+            color: Theme.fill("#262626")
         }
 
         InfoRow {

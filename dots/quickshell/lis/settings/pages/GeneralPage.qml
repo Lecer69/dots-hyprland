@@ -29,6 +29,45 @@ ScrollView {
         }
 
         SettingRow {
+            label: "Panel Wallpaper"
+            description: "An image behind the panels and windows, dimmed"
+            ToggleSwitch {
+                checked: SettingsData.s.general.panelWallpaper
+                onToggled: v => SettingsData.s.general.panelWallpaper = v
+            }
+        }
+        SettingRow {
+            label: "Panel Image"
+            description: SettingsData.s.general.panelWallpaperImage !== ""
+                ? SettingsData.s.general.panelWallpaperImage.split("/").pop() : "Each screen's wallpaper"
+            available: SettingsData.s.general.panelWallpaper
+            Row {
+                spacing: 6
+                PanelButton {
+                    text: "Choose…"
+                    enabled: !PanelWallpaper.picking
+                    onClicked: PanelWallpaper.pick()
+                }
+                PanelButton {
+                    text: "Use Wallpaper"
+                    visible: SettingsData.s.general.panelWallpaperImage !== ""
+                    onClicked: SettingsData.s.general.panelWallpaperImage = ""
+                }
+            }
+        }
+        SettingRow {
+            label: "Panel Dim"
+            description: "How much of the panel color covers the image (0.75)"
+            available: SettingsData.s.general.panelWallpaper
+            FloatSlider {
+                from: 0.3
+                to: 0.95; stepSize: 0.01; decimals: 2
+                value: SettingsData.s.general.panelWallpaperDim
+                onChanged: v => SettingsData.s.general.panelWallpaperDim = v
+            }
+        }
+
+        SettingRow {
             label: "Accent Color"
             description: "Used across bar, overview, and controls"
             ColorPicker {
@@ -79,7 +118,7 @@ ScrollView {
                 height: 28
                 width: applyLabel.implicitWidth + 24
                 radius: 6
-                color: applyArea.pressed ? Theme.adapt("#333333") : (applyArea.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border)
+                color: applyArea.pressed ? Theme.fill("#333333") : (applyArea.containsMouse ? Theme.fill("#2a2a2a") : Theme.border)
 
                 Text {
                     id: applyLabel

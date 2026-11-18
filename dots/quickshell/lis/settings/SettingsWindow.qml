@@ -9,7 +9,7 @@ PanelHost {
     name: "settings"
     description: "Opens settings"
     // While a file chooser is open
-    hidden: ConfigTransfer.picking || PhoneService.pickingFolder
+    hidden: ConfigTransfer.picking || PhoneService.pickingFolder || PanelWallpaper.picking
 
     property var _target: null
     property bool _indexing: false

@@ -27,7 +27,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: height / 2
-        color: root.checked ? Theme.text : Theme.adapt("#2a2a2a")
+        color: root.checked ? Theme.text : Theme.fill("#2a2a2a")
 
         Rectangle {
             width: 14; height: 14

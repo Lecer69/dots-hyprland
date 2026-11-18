@@ -5,6 +5,7 @@ Rectangle {
     id: root
 
     property alias text: field.text
+    property alias echoMode: field.echoMode
     property string original: ""
     property string placeholder: ""
     // In a column of rows: Up and Down go to the box with the same listRow
@@ -33,7 +34,7 @@ Rectangle {
         anchors.rightMargin: 10
         verticalAlignment: TextInput.AlignVCenter
         color: Theme.text
-        selectionColor: Theme.adapt("#333333")
+        selectionColor: Theme.fill("#333333")
         selectedTextColor: Theme.adapt("#ffffff")
         font.pixelSize: 12
         clip: true

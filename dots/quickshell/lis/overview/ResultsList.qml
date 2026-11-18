@@ -124,7 +124,7 @@ Item {
 
         highlight: Rectangle {
             radius: 8
-            color: root.chosen ? Theme.adapt("#333333") : Theme.border
+            color: root.chosen ? Theme.fill("#333333") : Theme.border
             // Fades in with the row under it
             opacity: listView.currentItem ? listView.currentItem.opacity * listView.currentItem.appear : 0
             Behavior on color { ColorAnimation { duration: 100 } }

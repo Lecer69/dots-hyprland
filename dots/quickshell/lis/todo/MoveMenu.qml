@@ -85,7 +85,7 @@ Item {
         height: header.height + Math.min(root.choices.length, root.maxRows) * root.rowHeight + 8
         radius: 8
         color: Theme.panel
-        border.color: Theme.adapt("#262626")
+        border.color: Theme.fill("#262626")
         border.width: 1
 
         // Escape would close the whole panel

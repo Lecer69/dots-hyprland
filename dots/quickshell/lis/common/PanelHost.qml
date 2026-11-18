@@ -89,6 +89,13 @@ Scope {
                 onClicked: root.close()
             }
 
+            PanelGrips {
+                anchors.fill: parent
+                panel: root.item
+                open: root.panelShown
+                name: root.name
+            }
+
             Item {
                 id: slot
 

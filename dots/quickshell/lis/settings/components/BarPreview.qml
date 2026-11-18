@@ -27,7 +27,7 @@ ClippingRectangle {
     }
 
     radius: 8
-    color: Theme.adapt("#131313")
+    color: Theme.fill("#131313")
     border.width: 1
     border.color: Theme.border
 

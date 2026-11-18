@@ -149,7 +149,7 @@ Row {
     Rectangle {
         width: 1
         height: section.height
-        color: Theme.adapt("#262626")
+        color: Theme.fill("#262626")
     }
 
     Column {

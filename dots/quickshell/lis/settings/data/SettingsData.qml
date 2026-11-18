@@ -55,6 +55,10 @@ Singleton {
                 property bool lightMode: false
                 // Writes notification text to ~/.local/state/lis
                 property bool keepNotificationHistory: false
+                // An image behind every panel; "" follows each screen's wallpaper
+                property bool panelWallpaper: false
+                property string panelWallpaperImage: ''
+                property real panelWallpaperDim: 0.75
             }
 
             // On/off, the timeout and history are in general
@@ -147,6 +151,10 @@ Singleton {
                 // Empty for ~/Pictures/Phone
                 property string snapFolder: ""
                 property bool snapClipboard: true
+                // The relay server, for when the phone can't reach this PC on the network
+                property string relayHost: ""
+                property int relayPort: 47421
+                property string relayPassword: ""
             }
 
             property JsonObject devices: JsonObject {

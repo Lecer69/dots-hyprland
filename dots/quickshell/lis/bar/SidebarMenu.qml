@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.common
+import qs.settings.data
 
 // Right-edge sidebar; items without a section are pinned to the bottom
 Scope {
@@ -185,16 +186,39 @@ Scope {
         return out
     }
 
-    // Display order, which is also the arrow keys' order
-    readonly property var shownItems: {
+    readonly property var menuItems: {
         let out = []
         for (let i = 0; i < root.sections.length; i++) out = out.concat(root.itemsIn(root.sections[i]))
         return out.concat(root.itemsIn(""))
     }
+
+    property string query: ""
+    readonly property bool searching: root.query.trim() !== ""
+    // The sidebar's own buttons, found the way the settings search finds settings
+    readonly property var results: {
+        if (!root.searching) return []
+        const panels = root.menuItems.map(item => ({
+            label: item.label,
+            place: item.section ?? "",
+            icon: item.icon,
+            action: item.action,
+            name: item.label.toLowerCase(),
+            text: (item.label + " " + (item.section ?? "")).toLowerCase()
+        }))
+        return SettingsIndex.search(panels, root.query)
+    }
+
+    // Display order, which is also the arrow keys' order
+    readonly property var shownItems: root.searching ? root.results : root.menuItems
     // -1 for none
     property int current: -1
 
-    onIsOpenChanged: if (root.isOpen) root.current = -1
+    onIsOpenChanged: {
+        root.current = -1
+        if (!root.isOpen) search.text = ""
+    }
+    // The first result is the one Enter opens
+    onResultsChanged: root.current = root.searching && root.results.length > 0 ? 0 : -1
 
     // The first press starts at the top (Down) or the bottom (Up)
     function moveCurrent(step): void {
@@ -312,12 +336,27 @@ Scope {
             border.color: Theme.border
             border.width: 1
 
+            PanelBackdrop {}
+
             // Keys only attach to items
             focus: true
             Keys.onUpPressed: root.moveCurrent(-1)
             Keys.onDownPressed: root.moveCurrent(1)
             Keys.onReturnPressed: root.activateCurrent()
             Keys.onEnterPressed: root.activateCurrent()
+            // Typing starts a search
+            Keys.onPressed: event => {
+                if (event.text.trim() !== "" && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                    search.text += event.text
+                    search.forceActiveFocus()
+                    event.accepted = true
+                }
+            }
+
+            Shortcut {
+                sequences: ["Ctrl+F"]
+                onActivated: search.forceActiveFocus()
+            }
 
             Item {
                 id: header
@@ -355,15 +394,103 @@ Scope {
                 }
             }
 
-            ColumnLayout {
+            Rectangle {
+                id: searchBox
+
                 anchors {
                     top: header.bottom
                     left: parent.left
                     right: parent.right
+                    leftMargin: 12
+                    rightMargin: 12
+                }
+                height: 32
+                radius: 6
+                color: search.activeFocus ? Theme.border : Theme.hover
+
+                TextInput {
+                    id: search
+
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 10
+                    verticalAlignment: TextInput.AlignVCenter
+                    color: Theme.text
+                    selectionColor: Theme.fill("#333333")
+                    selectedTextColor: Theme.adapt("#ffffff")
+                    font.pixelSize: 13
+                    clip: true
+                    selectByMouse: true
+                    activeFocusOnTab: true
+                    onTextChanged: root.query = search.text
+
+                    // Escape empties it first, then closes the sidebar
+                    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && search.text !== ""
+                    Keys.onEscapePressed: {
+                        search.text = ""
+                        sidebarPanel.forceActiveFocus()
+                    }
+                    Keys.onUpPressed: root.moveCurrent(-1)
+                    Keys.onDownPressed: root.moveCurrent(1)
+                    Keys.onReturnPressed: root.activateCurrent()
+                    Keys.onEnterPressed: root.activateCurrent()
+
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: search.text.length === 0
+                        text: "Search"
+                        color: Theme.textDim
+                        font.pixelSize: 13
+                    }
+                }
+            }
+
+            ListView {
+                id: resultList
+
+                anchors {
+                    top: searchBox.bottom
+                    left: parent.left
+                    right: parent.right
                     bottom: parent.bottom
                     margins: 12
-                    topMargin: 0
                 }
+                visible: root.searching
+                clip: true
+                spacing: 2
+                boundsBehavior: Flickable.StopAtBounds
+                model: root.results
+                currentIndex: root.searching ? root.current : -1
+                highlightFollowsCurrentItem: false
+                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+
+                delegate: SidebarResult {
+                    highlighted: root.current === index
+                    onHovered: root.current = index
+                    onClicked: root.activate(modelData)
+                }
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.top: searchBox.bottom
+                anchors.topMargin: 32
+                visible: root.searching && root.results.length === 0
+                text: "Nothing found"
+                color: Theme.textDim
+                font.pixelSize: 13
+            }
+
+            ColumnLayout {
+                anchors {
+                    top: searchBox.bottom
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                    margins: 12
+                    topMargin: 16
+                }
+                visible: !root.searching
                 spacing: 2
 
                 Repeater {

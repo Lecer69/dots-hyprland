@@ -10,9 +10,12 @@ Singleton {
 
     readonly property bool light: SettingsData.s.general.lightMode ?? false
 
+    // Over the panel wallpaper, fills are see-through
+    readonly property bool clear: SettingsData.s.general.panelWallpaper ?? false
+
     readonly property color panel: adapt("#0f0f0f")
-    readonly property color hover: adapt("#161616")
-    readonly property color border: adapt("#1f1f1f")
+    readonly property color hover: fill("#161616")
+    readonly property color border: fill("#1f1f1f")
     readonly property color text: adapt("#e6e6e6")
     readonly property color textDim: adapt("#6b6b6b")
     // App icons tinted to one grey; a dark one would turn them into blobs
@@ -20,6 +23,20 @@ Singleton {
 
     readonly property real _darkPanel: _luminance(Qt.color("#0f0f0f"))
     readonly property real _lightPanel: _luminance(Qt.color("#f5f5f5"))
+
+    // A grey for a surface on a panel: as it is, or a veil over the panel wallpaper that's as bright over the panel color
+    function fill(value): color {
+        const c = Qt.color(value);
+        if (!root.clear || c.a < 1 || Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b) > 0.04)
+            return root.adapt(value);
+        const base = Qt.color("#0f0f0f");
+        if (root.light) {
+            const target = root.adapt(value);
+            const panel = Qt.color("#f5f5f5");
+            return Qt.rgba(0, 0, 0, Math.max(0, Math.min(1, 1 - target.r / panel.r)));
+        }
+        return Qt.rgba(1, 1, 1, Math.max(0, Math.min(1, (c.r - base.r) / (1 - base.r))));
+    }
 
     function _luminance(c: color): real {
         const f = v => v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);

@@ -21,7 +21,9 @@ PanelFrame {
     subtitle: {
         if (!PhoneService.phone)
             return "";
-        return PhoneService.phone.name + (PhoneService.connected ? " · Connected" : " · Not connected");
+        if (!PhoneService.connected)
+            return PhoneService.phone.name + " · Not connected";
+        return PhoneService.phone.name + (PhoneService.relayed ? " · Through the relay" : " · Connected");
     }
 
     onShownChanged: {
@@ -109,13 +111,14 @@ PanelFrame {
             spacing: 12
 
             PanelButton {
-                enabled: PhoneService.connected
+                enabled: PhoneService.connected && !PhoneService.relayed
                 text: "Send File"
                 onClicked: picker.running = true
             }
 
             PanelButton {
                 visible: PhoneService.camera !== null
+                enabled: !PhoneService.relayed
                 text: "Take Photo"
                 onClicked: PhoneService.snap()
             }

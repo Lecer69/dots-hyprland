@@ -62,6 +62,8 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
+    PanelBackdrop {}
+
     Item {
         id: header
 

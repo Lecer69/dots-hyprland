@@ -25,7 +25,7 @@ ClippingRectangle {
     readonly property var upLine: root.line(root.up)
 
     radius: 8
-    color: Theme.adapt("#131313")
+    color: Theme.fill("#131313")
 
     Shape {
         anchors.fill: parent

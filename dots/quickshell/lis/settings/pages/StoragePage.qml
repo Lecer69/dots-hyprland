@@ -290,7 +290,7 @@ Item {
         Rectangle {
             anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 16; rightMargin: 16 }
             height: 1
-            color: Theme.adapt("#262626")
+            color: Theme.fill("#262626")
         }
 
         Column {

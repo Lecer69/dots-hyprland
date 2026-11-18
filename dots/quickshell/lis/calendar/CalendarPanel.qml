@@ -13,6 +13,8 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
+    PanelBackdrop {}
+
     readonly property var monthNames: ["January","February","March","April","May","June","July","August","September","October","November","December"]
     readonly property var dayNames: ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
     readonly property var dayNamesFull: ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
@@ -127,9 +129,10 @@ Rectangle {
         }
     }
 
-    // Click shield, so the backdrop doesn't close the window
+    // Click shield, so the backdrop doesn't close the window; the header is left for dragging
     MouseArea {
         anchors.fill: parent
+        anchors.topMargin: header.height
         onClicked: mouse.accepted = true
     }
 
@@ -230,7 +233,7 @@ Rectangle {
                 width: todayLabel.implicitWidth + 20
                 height: 28
                 radius: 6
-                color: todayHover.pressed ? Theme.adapt("#333333") : todayHover.containsMouse || todayButton.activeFocus ? Theme.adapt("#2a2a2a") : Theme.border
+                color: todayHover.pressed ? Theme.fill("#333333") : todayHover.containsMouse || todayButton.activeFocus ? Theme.fill("#2a2a2a") : Theme.border
 
                 activeFocusOnTab: true
                 Keys.onSpacePressed: root.goToday()
@@ -504,7 +507,7 @@ Rectangle {
                                     Layout.preferredHeight: 22
                                     radius: 6
                                     opacity: repeat !== "none" || noteHover.hovered || noteRow.activeFocus ? 1 : 0
-                                    color: repeat !== "none" ? Theme.adapt("#262626") : "transparent"
+                                    color: repeat !== "none" ? Theme.fill("#262626") : "transparent"
 
                                     Text {
                                         id: repeatLabel
@@ -630,7 +633,7 @@ Rectangle {
                     Layout.preferredWidth: newRepeatLabel.implicitWidth + 16
                     Layout.preferredHeight: 22
                     radius: 6
-                    color: newRepeat.set ? (newRepeat.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626"))
+                    color: newRepeat.set ? (newRepeat.activeFocus ? Theme.fill("#333333") : Theme.fill("#262626"))
                         : newRepeat.activeFocus ? Theme.border : "transparent"
 
                     activeFocusOnTab: true

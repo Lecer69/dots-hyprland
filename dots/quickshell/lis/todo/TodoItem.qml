@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import qs.common
 
 // A task: drag handle, check, wrapping text, its list's name, star and ✕; clicking it opens its description
@@ -53,6 +54,7 @@ Rectangle {
     }
 
     height: Math.max(root.band, root.textBottom + label.y)
+    onActiveFocusChanged: if (!activeFocus && !description.activeFocus) label.deselect()
     radius: 8
     color: root.dragged || (root.activeFocus && root.expanded) ? Theme.border
         : root.expanded || hover.hovered || root.activeFocus ? Theme.hover : "transparent"
@@ -79,7 +81,10 @@ Rectangle {
     }
     Keys.onMenuPressed: root.menuRequested(Qt.point(label.x, root.band), true)
     Keys.onPressed: event => {
-        if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
+        if (event.matches(StandardKey.Copy)) {
+            Quickshell.execDetached(["wl-copy", "--", label.selectedText || root.task.text])
+            event.accepted = true
+        } else if (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)) {
             root.menuRequested(Qt.point(label.x, root.band), true)
             event.accepted = true
         }
@@ -148,7 +153,7 @@ Rectangle {
         height: 18
         radius: width / 2
         color: root.task.done ? Theme.text : "transparent"
-        border.color: root.task.done ? Theme.text : Theme.adapt("#4a4a4a")
+        border.color: root.task.done ? Theme.text : Theme.fill("#4a4a4a")
         border.width: 1.5
 
         MouseArea {
@@ -159,18 +164,55 @@ Rectangle {
         }
     }
 
-    Text {
+    // Selectable for copying; a click without a drag still opens the task
+    TextEdit {
         id: label
 
         x: 64
         y: Math.round((root.band - metrics.height) / 2)
         width: trailing.x - x - 10
         text: root.task.text
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
+        textFormat: TextEdit.PlainText
+        wrapMode: TextEdit.Wrap
+        readOnly: true
+        activeFocusOnPress: false
+        persistentSelection: true
         color: root.task.done ? Theme.textDim : Theme.text
+        selectionColor: Theme.fill("#333333")
+        selectedTextColor: Theme.adapt("#ffffff")
         font.pixelSize: 13
         font.strikeout: root.task.done
+
+        MouseArea {
+            property int anchorPos: -1
+            property bool selecting: false
+
+            anchors.fill: parent
+            cursorShape: Qt.IBeamCursor
+            onPressed: mouse => {
+                anchorPos = label.positionAt(mouse.x, mouse.y)
+                selecting = false
+                label.deselect()
+            }
+            onPositionChanged: mouse => {
+                const pos = label.positionAt(mouse.x, mouse.y)
+                if (!selecting && pos === anchorPos)
+                    return
+                if (!selecting && !root.expanded)
+                    root.forceActiveFocus()
+                selecting = true
+                label.select(anchorPos, pos)
+            }
+            onClicked: if (!selecting) root.toggle()
+            onDoubleClicked: mouse => {
+                const pos = label.positionAt(mouse.x, mouse.y)
+                label.cursorPosition = pos
+                label.selectWord()
+                selecting = true
+                if (!root.expanded)
+                    root.forceActiveFocus()
+            }
+        }
     }
 
     Text {
@@ -201,7 +243,7 @@ Rectangle {
         wrapMode: TextEdit.Wrap
         selectByMouse: true
         color: Theme.adapt("#999999")
-        selectionColor: Theme.adapt("#333333")
+        selectionColor: Theme.fill("#333333")
         selectedTextColor: Theme.adapt("#ffffff")
         font.pixelSize: 12
 
@@ -250,7 +292,7 @@ Rectangle {
                 height: 10
                 radius: width / 2
                 color: root.task.important ? Theme.text : "transparent"
-                border.color: root.task.important ? Theme.text : starArea.containsMouse ? Theme.adapt("#999999") : Theme.adapt("#4a4a4a")
+                border.color: root.task.important ? Theme.text : starArea.containsMouse ? Theme.adapt("#999999") : Theme.fill("#4a4a4a")
                 border.width: 1.5
             }
 

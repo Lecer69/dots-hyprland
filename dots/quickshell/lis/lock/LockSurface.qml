@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Shapes
+import QtMultimedia
 import qs.settings.data
 import qs.bar
 import qs.tools
@@ -18,6 +19,9 @@ Item {
     property int blurPasses: 2
     property real brightness: 0.8172
     property string wallpaperPath: ""
+    // Played instead of the wallpaper when there's no blur
+    property string videoPath: ""
+    readonly property bool playsVideo: !enableBlur && videoPath.length > 0
     property var blurCache: null
 
     // Cache entry for this wallpaper and blur ("" when blur is off)
@@ -26,6 +30,7 @@ Item {
 
     // Usually primed before the lock starts; "" until it exists
     readonly property string blurredSource: _blurName.length > 0 ? (blurCache.urls[_blurName] ?? "") : ""
+    readonly property string plainSource: wallpaperPath.length > 0 ? "file://" + wallpaperPath.split("/").map(encodeURIComponent).join("/") : ""
 
     // Coalesced: settings can change several at once
     on_BlurNameChanged: Qt.callLater(root._requestBlur)
@@ -53,8 +58,7 @@ Item {
     Item {
         id: background
         anchors.fill: parent
-        visible: root.enableBlur
-        opacity: wallpaperImage.status === Image.Ready ? 1 : 0
+        opacity: wallpaperImage.status === Image.Ready || video.playing ? 1 : 0
         Behavior on opacity {
             enabled: root._fadeEnabled
             NumberAnimation {
@@ -66,9 +70,24 @@ Item {
             id: wallpaperImage
             anchors.fill: parent
             fillMode: Image.PreserveAspectCrop
-            asynchronous: false
+            asynchronous: !root.enableBlur
             cache: true
-            source: root.blurredSource
+            sourceSize.width: root.enableBlur ? 0 : root.width
+            source: root.enableBlur ? root.blurredSource : root.plainSource
+        }
+
+        Video {
+            id: video
+
+            readonly property bool playing: playbackState === MediaPlayer.PlayingState && hasVideo
+
+            anchors.fill: parent
+            visible: root.playsVideo
+            source: root.playsVideo ? "file://" + root.videoPath.split("/").map(encodeURIComponent).join("/") : ""
+            fillMode: VideoOutput.PreserveAspectCrop
+            loops: MediaPlayer.Infinite
+            muted: true
+            onSourceChanged: if (source != "") play()
         }
 
         // Same as BrightnessContrast with contrast 0, without another shader pass
@@ -83,7 +102,6 @@ Item {
         anchors.fill: parent
         color: "#1e1e2e"
         opacity: (1 - background.opacity) * 0.6
-        visible: root.enableBlur
     }
 
     Column {

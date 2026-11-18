@@ -14,7 +14,7 @@ Rectangle {
 
     implicitHeight: 32
     radius: 6
-    color: active ? (focused ? Theme.adapt("#2a2a2a") : Theme.border)
+    color: active ? (focused ? Theme.fill("#2a2a2a") : Theme.border)
          : hoverArea.containsMouse ? Theme.hover
          : "transparent"
 

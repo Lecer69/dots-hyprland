@@ -9,6 +9,7 @@ import QtQuick
 import qs.tools
 import qs.settings.data
 import qs.phone
+import qs.displays
 
 QtObject {
     id: root
@@ -56,6 +57,8 @@ QtObject {
 
     function wallpaperFor(monitorName) {
         if (monitorName) {
+            const still = VideoWallpapers.stillFor(monitorName)
+            if (still) return still
             if (root._liveWallpapers[monitorName]) return root._liveWallpapers[monitorName]
             if (root._confWallpapers[monitorName]) return root._confWallpapers[monitorName]
         }
@@ -321,10 +324,8 @@ QtObject {
         root._muteAudio()
         if (!root._idle.isIdle) root._askPhone()
 
-        // Picks up runtime wallpaper changes; the known blur shows meanwhile
-        if (SettingsData.s.lockScreen.enableBlur) {
-            _hyprpaperQuery.running = true
-        }
+        // Picks up runtime wallpaper changes; the known one shows meanwhile
+        _hyprpaperQuery.running = true
 
         _wlLock.locked = true
         Qt.callLater(root._focusFirstHorizontalMonitor)
@@ -429,6 +430,7 @@ QtObject {
                     brightness: SettingsData.s.lockScreen.brightness
                     blurCache: root._blurCache
                     wallpaperPath: root.wallpaperFor(lockSurfaceRoot.screen ? lockSurfaceRoot.screen.name : "")
+                    videoPath: VideoWallpapers.pathFor(lockSurfaceRoot.screen ? lockSurfaceRoot.screen.name : "")
                 }
             }
         }

@@ -13,6 +13,8 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
+    PanelBackdrop {}
+
     readonly property int presetColumns: 2
     readonly property int presetCellHeight: 56
     readonly property int presetCellSpacing: 8
@@ -310,7 +312,7 @@ Rectangle {
             Layout.preferredHeight: 28
             Layout.preferredWidth: resetLabel.implicitWidth + 24
             radius: 6
-            color: resetHover.pressed ? Theme.adapt("#333333") : resetHover.containsMouse || activeFocus ? Theme.adapt("#2a2a2a") : Theme.border
+            color: resetHover.pressed ? Theme.fill("#333333") : resetHover.containsMouse || activeFocus ? Theme.fill("#2a2a2a") : Theme.border
 
             activeFocusOnTab: true
             Keys.onSpacePressed: GammaService.reset()

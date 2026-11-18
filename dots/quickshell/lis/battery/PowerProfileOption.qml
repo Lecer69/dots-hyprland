@@ -14,7 +14,7 @@ Rectangle {
     Layout.fillWidth: true
     height: 52
     radius: 8
-    color: selected ? (root.activeFocus ? Theme.adapt("#262626") : Theme.border)
+    color: selected ? (root.activeFocus ? Theme.fill("#262626") : Theme.border)
         : (hover.containsMouse || root.activeFocus ? Theme.hover : "transparent")
 
     readonly property bool listRow: true
@@ -35,7 +35,7 @@ Rectangle {
             width: 8
             height: 8
             radius: 4
-            color: root.selected ? Theme.text : Theme.adapt("#3a3a3a")
+            color: root.selected ? Theme.text : Theme.fill("#3a3a3a")
             Layout.alignment: Qt.AlignVCenter
         }
 

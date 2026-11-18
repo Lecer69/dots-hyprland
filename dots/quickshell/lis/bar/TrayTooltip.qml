@@ -33,7 +33,7 @@ PopupWindow {
         anchors.fill: parent
         radius: 8
         color: Theme.hover
-        border.color: Theme.adapt("#242424")
+        border.color: Theme.fill("#242424")
         border.width: 1
 
         opacity: root.shown ? 1 : 0

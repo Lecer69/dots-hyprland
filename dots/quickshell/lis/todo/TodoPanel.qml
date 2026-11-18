@@ -217,7 +217,7 @@ PanelFrame {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.adapt("#262626")
+                color: Theme.fill("#262626")
             }
 
             ListView {
@@ -247,7 +247,7 @@ PanelFrame {
                     width: ListView.view.width
                     height: 58
                     radius: 8
-                    color: row.isDropTarget ? Theme.adapt("#262626")
+                    color: row.isDropTarget ? Theme.fill("#262626")
                         : row.isSelected ? (row.activeFocus ? Theme.adapt("#262626") : Theme.border)
                         : rowArea.containsMouse || row.activeFocus ? Theme.hover : "transparent"
 
@@ -325,7 +325,7 @@ PanelFrame {
                 Layout.fillWidth: true
                 implicitHeight: 40
                 radius: 8
-                color: root.inTrash ? (trashRow.activeFocus ? Theme.adapt("#262626") : Theme.border)
+                color: root.inTrash ? (trashRow.activeFocus ? Theme.fill("#262626") : Theme.border)
                     : trashArea.containsMouse || trashRow.activeFocus ? Theme.hover : "transparent"
 
                 activeFocusOnTab: true
@@ -383,7 +383,7 @@ PanelFrame {
             Layout.preferredWidth: 1
             Layout.fillHeight: true
             Layout.topMargin: root.topRowHeight + 25
-            color: Theme.adapt("#262626")
+            color: Theme.fill("#262626")
         }
 
         ColumnLayout {
@@ -405,7 +405,7 @@ PanelFrame {
                     activeFocusOnTab: !readOnly
                     text: "All tasks"
                     color: Theme.adapt("#ffffff")
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 20
                     font.weight: Font.DemiBold
@@ -533,7 +533,7 @@ PanelFrame {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.adapt("#262626")
+                color: Theme.fill("#262626")
             }
 
             Rectangle {
@@ -551,7 +551,7 @@ PanelFrame {
                     anchors.rightMargin: 36
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 13
                     clip: true

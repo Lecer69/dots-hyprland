@@ -27,6 +27,7 @@ PanelFrame {
     property var wallpapers: ({})
     property var wallpaperBlocks: ({})
     property string wallpaperError: ""
+    property string pickingKind: "image"
     // The panel hides meanwhile, so the file chooser isn't under it
     property string pickingFor: ""
     readonly property bool picking: pickingFor !== ""
@@ -238,11 +239,18 @@ PanelFrame {
         return lines.join("\n") + "\n"
     }
 
-    function pickWallpaper(): void {
+    // kind: "image" or "video"
+    function pickWallpaper(kind: string): void {
         if (!root.current || root.picking) return
         root.wallpaperError = ""
+        root.pickingKind = kind
         root.pickingFor = root.current.name
         picker.running = true
+    }
+
+    function clearVideo(): void {
+        if (!root.current) return
+        VideoWallpapers.set(root.current.name, "")
     }
 
     function cancelPick(): void {
@@ -369,7 +377,9 @@ PanelFrame {
     Process {
         id: picker
 
-        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Choose wallpaper for " + root.pickingFor]
+        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"),
+            (root.pickingKind === "video" ? "Choose video wallpaper for " : "Choose wallpaper for ") + root.pickingFor,
+            root.pickingKind === "video" ? "video" : ""]
 
         stdout: StdioCollector {
             id: pickedPath
@@ -383,7 +393,10 @@ PanelFrame {
             root.pickingFor = ""
             if (monitor === "") return
             if (code === 0) {
-                root.setWallpaper(monitor, pickedPath.text.trim())
+                if (root.pickingKind === "video")
+                    VideoWallpapers.set(monitor, pickedPath.text.trim())
+                else
+                    root.setWallpaper(monitor, pickedPath.text.trim())
             } else if (code !== 1) {
                 console.warn("[Displays] file chooser failed:", pickerErrors.text.trim())
                 root.wallpaperError = "Couldn't open the file chooser"
@@ -498,7 +511,7 @@ done
             Layout.preferredHeight: 352
             Layout.minimumHeight: 160
             radius: 8
-            color: Theme.adapt("#131313")
+            color: Theme.fill("#131313")
 
             Repeater {
                 model: root.monitors
@@ -518,7 +531,7 @@ done
                     width: size.w * canvas.factor
                     height: size.h * canvas.factor
                     radius: 6
-                    color: tile.isSelected ? Theme.adapt("#262626") : Theme.adapt("#1c1c1c")
+                    color: tile.isSelected ? Theme.fill("#262626") : Theme.fill("#1c1c1c")
                     z: tileArea.drag.active ? 1 : 0
 
                     // Cropped like hyprpaper's cover fit, dimmed so the name reads
@@ -526,7 +539,7 @@ done
                         id: tileWallpaper
 
                         anchors.fill: parent
-                        source: root.fileUrl(root.wallpaperOf(tile.modelData.name))
+                        source: root.fileUrl(VideoWallpapers.stillFor(tile.modelData.name) || root.wallpaperOf(tile.modelData.name))
                         sourceSize.width: 512
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
@@ -558,7 +571,7 @@ done
                         radius: tile.radius
                         color: "transparent"
                         border.width: 1
-                        border.color: tile.isSelected ? Theme.text : Theme.adapt("#2e2e2e")
+                        border.color: tile.isSelected ? Theme.text : Theme.fill("#2e2e2e")
                     }
 
                     Column {
@@ -616,7 +629,7 @@ done
                     width: offLabel.implicitWidth + 20
                     height: 28
                     radius: 6
-                    color: index === root.selected ? Theme.adapt("#262626") : "transparent"
+                    color: index === root.selected ? Theme.fill("#262626") : "transparent"
 
                     Text {
                         id: offLabel
@@ -820,10 +833,12 @@ done
                         Image {
                             id: thumb
 
-                            readonly property string path: root.current ? root.wallpaperOf(root.current.name) : ""
+                            readonly property string image: root.current ? root.wallpaperOf(root.current.name) : ""
+                            readonly property string video: root.current ? VideoWallpapers.pathFor(root.current.name) : ""
+                            readonly property string path: video !== "" ? video : image
 
                             anchors.fill: parent
-                            source: root.fileUrl(path)
+                            source: root.fileUrl(video !== "" ? VideoWallpapers.stillFor(root.current.name) : image)
                             sourceSize.width: 256
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
@@ -857,7 +872,8 @@ done
                         Text {
                             Layout.fillWidth: true
                             elide: Text.ElideMiddle
-                            text: thumb.path !== "" ? root.wallpaperName(thumb.path) : "No wallpaper"
+                            text: thumb.video !== "" ? "Video: " + thumb.video.split("/").pop()
+                                : thumb.path !== "" ? root.wallpaperName(thumb.path) : "No wallpaper"
                             textFormat: Text.PlainText
                             color: thumb.path !== "" ? Theme.text : Theme.textDim
                             font.pixelSize: 13
@@ -875,9 +891,30 @@ done
                     }
 
                     PanelButton {
+                        id: changeButton
+
                         enabled: !setter.running
-                        text: "Change…"
-                        onClicked: root.pickWallpaper()
+                        text: "Image…"
+                        KeyNavigation.right: videoButton
+                        onClicked: root.pickWallpaper("image")
+                    }
+
+                    PanelButton {
+                        id: videoButton
+
+                        text: "Video…"
+                        KeyNavigation.left: changeButton
+                        KeyNavigation.right: clearVideoButton
+                        onClicked: root.pickWallpaper("video")
+                    }
+
+                    PanelButton {
+                        id: clearVideoButton
+
+                        visible: thumb.video !== ""
+                        text: "Stop Video"
+                        KeyNavigation.left: videoButton
+                        onClicked: root.clearVideo()
                     }
                 }
             }

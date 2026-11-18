@@ -131,7 +131,7 @@ Rectangle {
             height: 18
             radius: width / 2
             color: root.goal.done ? Theme.text : "transparent"
-            border.color: root.goal.done ? Theme.text : Theme.adapt("#4a4a4a")
+            border.color: root.goal.done ? Theme.text : Theme.fill("#4a4a4a")
             border.width: 1.5
 
             MouseArea {
@@ -157,7 +157,7 @@ Rectangle {
             font.weight: Font.Medium
             font.strikeout: root.goal.done
             color: root.goal.done ? Theme.textDim : Theme.text
-            selectionColor: Theme.adapt("#333333")
+            selectionColor: Theme.fill("#333333")
             selectedTextColor: Theme.adapt("#ffffff")
 
             // Not bound: a save while typing would move the cursor
@@ -249,7 +249,7 @@ Rectangle {
             height: 2
             radius: 1
             visible: root.total > 0
-            color: Theme.adapt("#2a2a2a")
+            color: Theme.fill("#2a2a2a")
 
             Rectangle {
                 width: root.total > 0 ? parent.width * root.doneSubgoals / root.total : 0
@@ -345,7 +345,7 @@ Rectangle {
                 width: parent.width - x - 8
                 anchors.verticalCenter: parent.verticalCenter
                 color: Theme.text
-                selectionColor: Theme.adapt("#333333")
+                selectionColor: Theme.fill("#333333")
                 selectedTextColor: Theme.adapt("#ffffff")
                 font.pixelSize: 13
                 clip: true

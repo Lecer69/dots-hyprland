@@ -10,6 +10,8 @@ PanelWindow {
     property string icon: ""
     property string label: ""
     property bool showing: false
+    // From the bar's edge
+    property int offset: 15
 
     readonly property string barPosition: SettingsData.s.bar.position
 
@@ -18,12 +20,12 @@ PanelWindow {
     anchors.left: barPosition === "left"
     anchors.right: barPosition === "right"
 
-    WlrLayershell.margins.top: barPosition === "top" ? 15 : 0
-    WlrLayershell.margins.bottom: barPosition === "bottom" ? 15 : 0
-    WlrLayershell.margins.left: barPosition === "left" ? 15 : 0
-    WlrLayershell.margins.right: barPosition === "right" ? 15 : 0
+    WlrLayershell.margins.top: barPosition === "top" ? root.offset : 0
+    WlrLayershell.margins.bottom: barPosition === "bottom" ? root.offset : 0
+    WlrLayershell.margins.left: barPosition === "left" ? root.offset : 0
+    WlrLayershell.margins.right: barPosition === "right" ? root.offset : 0
 
-    implicitWidth: 110
+    implicitWidth: pill.width + 15
     implicitHeight: 40
     color: "transparent"
     exclusiveZone: 0
@@ -31,8 +33,10 @@ PanelWindow {
     visible: showing
 
     Rectangle {
+        id: pill
+
         anchors.centerIn: parent
-        width: 95
+        width: Math.max(95, label.implicitWidth + 58)
         height: 32
         radius: 16
         color: Theme.panel
@@ -57,6 +61,8 @@ PanelWindow {
         }
 
         Text {
+            id: label
+
             anchors.right: parent.right
             anchors.rightMargin: 18
             anchors.verticalCenter: parent.verticalCenter

@@ -223,6 +223,98 @@ ScrollView {
         }
         SectionHeader {
             visible: root.usable
+            title: "Relay Server"
+        }
+
+        SettingRow {
+            available: root.usable
+            label: "Address"
+            description: {
+                if (PhoneService.relayHost === "")
+                    return "Where to meet the phone when it can't reach this PC. Files, the camera and photos stay off through it";
+                switch (PhoneService.relayState) {
+                case "on":
+                    return PhoneService.relayed ? "On the relay · the phone is connected through it" : "On the relay, waiting for the phone";
+                case "connecting":
+                    return "Connecting to the relay…";
+                case "error":
+                    return PhoneService.relayError;
+                default:
+                    return "Off";
+                }
+            }
+
+            Row {
+                spacing: 6
+
+                TextBox {
+                    width: 150
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholder: "relay.example.com"
+                    text: PhoneService.relayHost
+                    original: PhoneService.relayHost
+                    onEditingFinished: SettingsData.s.phone.relayHost = text.trim()
+                }
+
+                TextBox {
+                    width: 70
+                    anchors.verticalCenter: parent.verticalCenter
+                    placeholder: "47421"
+                    text: String(PhoneService.relayPort)
+                    original: String(PhoneService.relayPort)
+                    onEditingFinished: {
+                        const port = parseInt(text, 10);
+                        SettingsData.s.phone.relayPort = port > 0 && port < 65536 ? port : 47421;
+                    }
+                }
+            }
+        }
+
+        SettingRow {
+            available: root.usable
+            label: "Password"
+            description: "The same one the relay server runs with. It never goes over the network"
+
+            TextBox {
+                width: 220
+                placeholder: "The relay's password"
+                echoMode: TextInput.Password
+                text: PhoneService.relayPassword
+                original: PhoneService.relayPassword
+                onEditingFinished: SettingsData.s.phone.relayPassword = text
+            }
+        }
+
+        SettingRow {
+            id: fingerprintRow
+
+            property bool copied: false
+
+            available: root.usable
+            label: "This PC's fingerprint"
+            description: fingerprintRow.copied ? "Copied" : "For allow_pcs in the relay's config.toml, to let only this PC on it"
+
+            Timer {
+                interval: 2000
+                running: fingerprintRow.copied
+                onTriggered: fingerprintRow.copied = false
+            }
+
+            PanelButton {
+                text: "Copy"
+                onClicked: {
+                    Quickshell.execDetached(["wl-copy", "--", PhoneService.status?.fingerprint ?? ""]);
+                    fingerprintRow.copied = true;
+                }
+            }
+        }
+
+        Item {
+            implicitHeight: 16
+            visible: root.usable
+        }
+        SectionHeader {
+            visible: root.usable
             title: "Snap to PC"
         }
 
@@ -341,7 +433,7 @@ ScrollView {
                     anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 12
                     clip: true
@@ -373,7 +465,7 @@ ScrollView {
                     anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 12
                     clip: true

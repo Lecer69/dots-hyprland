@@ -69,7 +69,7 @@ PanelFrame {
                     implicitWidth: tabLabel.implicitWidth + 24
                     implicitHeight: 30
                     radius: 6
-                    color: tabItem.active ? (tabs.activeFocus ? Theme.adapt("#2a2a2a") : Theme.border) : tabArea.containsMouse ? Theme.hover : "transparent"
+                    color: tabItem.active ? (tabs.activeFocus ? Theme.fill("#2a2a2a") : Theme.border) : tabArea.containsMouse ? Theme.hover : "transparent"
 
                     Row {
                         id: tabLabel

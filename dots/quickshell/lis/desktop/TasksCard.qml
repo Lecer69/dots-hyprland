@@ -57,7 +57,7 @@ OverviewCard {
                         height: 16
                         radius: width / 2
                         color: row.modelData.done ? Theme.text : "transparent"
-                        border.color: row.modelData.done ? Theme.text : Theme.adapt("#4a4a4a")
+                        border.color: row.modelData.done ? Theme.text : Theme.fill("#4a4a4a")
                         border.width: 1.5
                     }
 

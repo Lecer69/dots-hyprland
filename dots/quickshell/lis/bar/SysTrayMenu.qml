@@ -178,7 +178,7 @@ PanelWindow {
         radius: 10
         color: Theme.hover
         border.width: 1
-        border.color: Theme.adapt("#242424")
+        border.color: Theme.fill("#242424")
 
         // Entries load async; keep it placed as it grows
         onHeightChanged: if (root.isOpen) root.reposition()
@@ -222,7 +222,7 @@ PanelWindow {
                 Rectangle {
                     anchors.fill: parent
                     radius: 8
-                    color: backMouse.containsMouse ? Theme.adapt("#262626") : "transparent"
+                    color: backMouse.containsMouse ? Theme.fill("#262626") : "transparent"
 
                     RowLayout {
                         anchors.fill: parent
@@ -262,7 +262,7 @@ PanelWindow {
                 visible: root.inSubmenu
                 width: menuCol.width
                 height: 1
-                color: Theme.adapt("#242424")
+                color: Theme.fill("#242424")
             }
 
             Item {
@@ -288,7 +288,7 @@ PanelWindow {
                 visible: !root.inSubmenu && (root.trayItem?.title ?? "") !== ""
                 width: menuCol.width
                 height: 1
-                color: Theme.adapt("#242424")
+                color: Theme.fill("#242424")
             }
 
             Repeater {
@@ -332,14 +332,14 @@ PanelWindow {
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         height: 1
-                        color: Theme.adapt("#242424")
+                        color: Theme.fill("#242424")
                     }
 
                     Rectangle {
                         visible: !modelData.isSeparator
                         anchors.fill: parent
                         radius: 8
-                        color: itemMouse.containsMouse || entry.activeFocus ? Theme.adapt("#262626") : "transparent"
+                        color: itemMouse.containsMouse || entry.activeFocus ? Theme.fill("#262626") : "transparent"
 
                         RowLayout {
                             anchors.fill: parent

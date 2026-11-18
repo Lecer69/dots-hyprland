@@ -300,7 +300,7 @@ PanelFrame {
                     width: list.width
                     height: 30
                     radius: 6
-                    color: row.selected ? (list.activeFocus ? Theme.adapt("#2a2a2a") : Theme.border) : rowArea.containsMouse ? Theme.hover : "transparent"
+                    color: row.selected ? (list.activeFocus ? Theme.fill("#2a2a2a") : Theme.border) : rowArea.containsMouse ? Theme.hover : "transparent"
 
                     RowLayout {
                         anchors.fill: parent

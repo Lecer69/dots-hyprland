@@ -153,6 +153,8 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
+    PanelBackdrop {}
+
     Connections {
         function onTriggered() {
             if (root.visible)
@@ -236,7 +238,7 @@ Rectangle {
                     width: tabLabel.implicitWidth + 20
                     height: 28
                     radius: 6
-                    color: root.viewMode === index ? (viewTabs.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626")) : "transparent"
+                    color: root.viewMode === index ? (viewTabs.activeFocus ? Theme.fill("#333333") : Theme.fill("#262626")) : "transparent"
 
                     Text {
                         id: tabLabel
@@ -286,7 +288,7 @@ Rectangle {
                         radius: 6
                         property bool selected: root.selectedDayKey === modelData.key
                         property bool enabled_: modelData.hasData === true
-                        color: selected ? (dayPicker.activeFocus ? Theme.adapt("#333333") : Theme.adapt("#262626"))
+                        color: selected ? (dayPicker.activeFocus ? Theme.fill("#333333") : Theme.fill("#262626"))
                             : (dayMa.containsMouse && dayCell.enabled_ ? Theme.hover : "transparent")
                         opacity: dayCell.enabled_ ? 1 : 0.35
 

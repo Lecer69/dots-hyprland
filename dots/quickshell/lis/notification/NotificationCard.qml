@@ -265,7 +265,7 @@ Rectangle {
                 implicitHeight: 28
                 radius: 6
                 visible: root.canReply
-                color: replyHover.pressed ? Theme.adapt("#333333") : replyHover.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border
+                color: replyHover.pressed ? Theme.fill("#333333") : replyHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
                 Text {
                     anchors.centerIn: parent
@@ -292,7 +292,7 @@ Rectangle {
                     Layout.horizontalStretchFactor: 1
                     implicitHeight: 28
                     radius: 6
-                    color: actionHover.pressed ? Theme.adapt("#333333") : actionHover.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border
+                    color: actionHover.pressed ? Theme.fill("#333333") : actionHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
                     Text {
                         anchors.centerIn: parent
@@ -327,7 +327,7 @@ Rectangle {
                 implicitHeight: 30
                 radius: 6
                 color: Theme.hover
-                border.color: replyInput.activeFocus ? Theme.adapt("#333333") : Theme.border
+                border.color: replyInput.activeFocus ? Theme.fill("#333333") : Theme.border
                 border.width: 1
 
                 TextInput {
@@ -338,7 +338,7 @@ Rectangle {
                     anchors.rightMargin: 10
                     verticalAlignment: TextInput.AlignVCenter
                     color: Theme.text
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 12
                     clip: true
@@ -364,7 +364,7 @@ Rectangle {
                 implicitWidth: sendLabel.implicitWidth + 20
                 implicitHeight: 30
                 radius: 6
-                color: sendHover.pressed ? Theme.adapt("#333333") : sendHover.containsMouse ? Theme.adapt("#2a2a2a") : Theme.border
+                color: sendHover.pressed ? Theme.fill("#333333") : sendHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
                 Text {
                     id: sendLabel

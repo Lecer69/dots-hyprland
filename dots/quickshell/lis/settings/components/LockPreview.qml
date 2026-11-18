@@ -22,7 +22,6 @@ ClippingRectangle {
 
     Item {
         anchors.fill: parent
-        visible: root.lock.enableBlur
 
         Image {
             id: image
@@ -32,14 +31,14 @@ ClippingRectangle {
             sourceSize.width: 640
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
-            visible: false
-            layer.enabled: true
+            visible: !root.lock.enableBlur && status === Image.Ready
+            layer.enabled: root.lock.enableBlur
         }
 
         MultiEffect {
             anchors.fill: image
             source: image
-            visible: image.status === Image.Ready
+            visible: root.lock.enableBlur && image.status === Image.Ready
             autoPaddingEnabled: false
             blurEnabled: true
             // At a low blur value it mixes in the sharp image, so the maximum follows the radius

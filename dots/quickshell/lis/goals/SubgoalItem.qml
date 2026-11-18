@@ -86,7 +86,7 @@ Rectangle {
         height: 14
         radius: width / 2
         color: root.subgoal.done ? Theme.text : "transparent"
-        border.color: root.subgoal.done ? Theme.text : Theme.adapt("#4a4a4a")
+        border.color: root.subgoal.done ? Theme.text : Theme.fill("#4a4a4a")
         border.width: 1.5
 
         MouseArea {
@@ -109,7 +109,7 @@ Rectangle {
         font.pixelSize: 13
         font.strikeout: root.subgoal.done
         color: root.subgoal.done ? Theme.textDim : Theme.text
-        selectionColor: Theme.adapt("#333333")
+        selectionColor: Theme.fill("#333333")
         selectedTextColor: Theme.adapt("#ffffff")
 
         // Not bound: a save while typing would move the cursor

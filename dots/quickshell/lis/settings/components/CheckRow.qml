@@ -45,7 +45,7 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             color: root.checked ? Theme.text : "transparent"
             border.width: root.checked ? 0 : 1
-            border.color: area.containsMouse || root.activeFocus ? Theme.adapt("#5a5a5a") : Theme.adapt("#3a3a3a")
+            border.color: area.containsMouse || root.activeFocus ? Theme.adapt("#5a5a5a") : Theme.fill("#3a3a3a")
 
             Shape {
                 anchors.fill: parent

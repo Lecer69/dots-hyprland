@@ -1,1 +1,1 @@
-hl.bind("SUPER + ALT + Slash", hl.dsp.exec_cmd("xdg-open ~/.config/hypr/custom/keybinds.lua"), {description = "Edit user keybinds"} )
+hl.bind("SUPER + ALT + Slash", hl.dsp.global("quickshell:hyprcustom"), {description = "Custom: Open the Hyprland panel"} )

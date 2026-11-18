@@ -214,7 +214,7 @@ PanelFrame {
                         anchors.rightMargin: 12
                         verticalAlignment: TextInput.AlignVCenter
                         color: Theme.text
-                        selectionColor: Theme.adapt("#333333")
+                        selectionColor: Theme.fill("#333333")
                         selectedTextColor: Theme.adapt("#ffffff")
                         font.pixelSize: 13
                         clip: true
@@ -248,7 +248,7 @@ PanelFrame {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.adapt("#262626")
+                color: Theme.fill("#262626")
             }
 
             ListView {
@@ -285,7 +285,7 @@ PanelFrame {
                     width: ListView.view.width
                     height: 58
                     radius: 8
-                    color: row.isSelected ? (list.activeFocus ? Theme.adapt("#2a2a2a") : Theme.border) : rowArea.containsMouse ? Theme.hover : "transparent"
+                    color: row.isSelected ? (list.activeFocus ? Theme.fill("#2a2a2a") : Theme.border) : rowArea.containsMouse ? Theme.hover : "transparent"
 
                     ColumnLayout {
                         anchors.fill: parent
@@ -357,7 +357,7 @@ PanelFrame {
             Layout.preferredWidth: 1
             Layout.fillHeight: true
             Layout.topMargin: root.topRowHeight + 25
-            color: Theme.adapt("#262626")
+            color: Theme.fill("#262626")
         }
 
         ColumnLayout {
@@ -376,7 +376,7 @@ PanelFrame {
 
                     Layout.fillWidth: true
                     color: Theme.adapt("#ffffff")
-                    selectionColor: Theme.adapt("#333333")
+                    selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
                     font.pixelSize: 20
                     font.weight: Font.DemiBold
@@ -468,7 +468,7 @@ PanelFrame {
             Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 1
-                color: Theme.adapt("#262626")
+                color: Theme.fill("#262626")
             }
 
             NoteBody {

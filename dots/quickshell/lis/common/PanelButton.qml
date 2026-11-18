@@ -11,7 +11,7 @@ Rectangle {
     implicitHeight: 28
     radius: 6
     opacity: enabled ? 1 : 0.4
-    color: area.pressed ? Theme.adapt("#333333") : area.containsMouse || root.activeFocus ? Theme.adapt("#2a2a2a") : Theme.border
+    color: area.pressed ? Theme.fill("#333333") : area.containsMouse || root.activeFocus ? Theme.fill("#2a2a2a") : Theme.border
 
     activeFocusOnTab: true
     Keys.onReturnPressed: root.clicked()

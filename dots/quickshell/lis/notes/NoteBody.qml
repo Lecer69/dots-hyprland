@@ -100,7 +100,7 @@ Item {
             font.pixelSize: 14
             color: root.hasLinks ? "transparent" : Theme.text
             selectedTextColor: root.hasLinks ? "transparent" : Theme.adapt("#ffffff")
-            selectionColor: Theme.adapt("#333333")
+            selectionColor: Theme.fill("#333333")
 
             onCursorRectangleChanged: root._ensureVisible(cursorRectangle)
 

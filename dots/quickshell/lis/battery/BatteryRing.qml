@@ -45,7 +45,7 @@ Item {
         vendorExtensionsEnabled: true
 
         ShapePath {
-            strokeColor: Theme.adapt("#2a2a2a")
+            strokeColor: Theme.fill("#2a2a2a")
             strokeWidth: 4
             fillColor: "transparent"
             capStyle: ShapePath.FlatCap

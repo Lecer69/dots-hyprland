@@ -34,7 +34,7 @@ ColumnLayout {
         Layout.fillWidth: true
         implicitHeight: 3
         radius: 1.5
-        color: Theme.adapt("#2a2a2a")
+        color: Theme.fill("#2a2a2a")
 
         Rectangle {
             width: parent.width * Math.max(0, Math.min(1, meter.value))

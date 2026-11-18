@@ -64,7 +64,7 @@ ColumnLayout {
             width: parent.width
             height: 3
             radius: 1.5
-            color: Theme.adapt("#2a2a2a")
+            color: Theme.fill("#2a2a2a")
         }
 
         Rectangle {

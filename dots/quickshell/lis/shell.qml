@@ -11,6 +11,7 @@ import qs.brightness
 import qs.hover
 import qs.overview
 import qs.tools
+import qs.common
 import qs.lock
 import qs.polkit
 import qs.settings
@@ -37,6 +38,7 @@ import qs.leftsidebar
 import qs.phone
 import qs.proton
 import qs.hyprcustom
+import qs.warning
 
 ShellRoot {
     id: root
@@ -59,10 +61,28 @@ ShellRoot {
     property ScreenLock screenLock: ScreenLock {
     }
 
+    // Keeps each screen's panel wallpaper decoded, so a panel shows it from its first frame
+    Variants {
+        model: PanelWallpaper.enabled ? Quickshell.screens : []
+
+        delegate: Image {
+            required property ShellScreen modelData
+
+            visible: false
+            source: PanelWallpaper.url(PanelWallpaper.image !== "" ? PanelWallpaper.image : screenLock.wallpaperFor(modelData.name))
+            sourceSize: PanelWallpaper.sizeFor(modelData)
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+        }
+    }
+
     HypridleService {
     }
 
     BatteryAlerts {
+    }
+
+    GameModeWarning {
     }
 
     CalendarReminders {
@@ -234,6 +254,14 @@ ShellRoot {
                     BrightnessHoverBar {
                         screen: modelData
                         onClicked: leftSidebar.toggle(modelData)
+                    }
+                }
+            }
+            property var warnPop: Loader {
+                active: !screenLock.isLocked && WarningState.visible && WarningState.screenName === modelData.name
+                sourceComponent: Component {
+                    WarningPopup {
+                        screen: modelData
                     }
                 }
             }
