@@ -41,6 +41,16 @@ Rectangle {
         }
     }
 
+    // p in the scene; a press outside the open task closes it
+    function collapseUnless(p: point): void {
+        if (!root.expanded || root.contains(root.mapFromItem(null, p.x, p.y)))
+            return
+        description.deselect()
+        if (description.activeFocus && root.above)
+            root.above.forceActiveFocus()
+        root.toggleExpanded()
+    }
+
     function showCursor(): void {
         if (!root.view || !description.activeFocus)
             return

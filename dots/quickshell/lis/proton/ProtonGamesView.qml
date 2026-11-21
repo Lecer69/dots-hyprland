@@ -48,7 +48,7 @@ ColumnLayout {
     }
 
     function details(game: var): string {
-        return [game.id, game.prefix !== "" ? game.proton : "No prefix", game.steam ? "" : "Non-Steam"]
+        return [game.id, game.prefix !== "" ? game.proton : "No prefix", game.steam ? "" : game.direct ? "Non-Steam, without Steam" : "Non-Steam"]
             .filter(part => part !== "").join(" · ")
     }
 
@@ -90,7 +90,7 @@ ColumnLayout {
 
         function onWritten(command: string, ok: bool): void {
             // Rows show what was saved; they're read again on the next open
-            if (ok && (command === "set-launch" || command === "set-tool")) {
+            if (ok && (command === "set-launch" || command === "set-tool" || command === "set-direct")) {
                 root._output = ""
                 return
             }
@@ -237,6 +237,7 @@ ColumnLayout {
                     required property var modelData
                     property string launch: game.modelData.launch
                     property string tool: game.modelData.tool
+                    property bool direct: game.modelData.direct
 
                     visible: root.matches(game.modelData, root.filterText)
                     spacing: 0
@@ -256,7 +257,7 @@ ColumnLayout {
                                 above: search
                                 enabled: game.modelData.runnable
                                 KeyNavigation.right: prefixButton
-                                onClicked: root.panel.play(game.modelData.runId)
+                                onClicked: root.panel.play({ id: game.modelData.id, runId: game.modelData.runId, direct: game.direct })
                             }
 
                             ListButton {
@@ -313,6 +314,7 @@ ColumnLayout {
                             tools: root.tools
                             steamRunning: root.panel.steamRunning
                             steam: game.modelData.steam
+                            direct: game.direct
                             hasPrefix: game.modelData.prefix !== ""
                             onLaunchEdited: options => {
                                 game.launch = options
@@ -321,6 +323,10 @@ ColumnLayout {
                             onToolChosen: name => {
                                 game.tool = name
                                 root.panel.write(["set-tool", game.modelData.id, name])
+                            }
+                            onDirectToggled: on => {
+                                game.direct = on
+                                root.panel.write(["set-direct", game.modelData.id, on ? "1" : "0"])
                             }
                             onDeletePrefixRequested: root.panel.write(["delete-prefix", game.modelData.id])
                             onRemoveRequested: {

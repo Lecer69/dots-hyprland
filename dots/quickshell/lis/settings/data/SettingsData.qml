@@ -112,6 +112,8 @@ Singleton {
                 property string workspaceStyle: "numbers"
                 property bool onlyAccessibleWorkspaces: false
                 property bool trayIconTint: true
+                // Behind a ⋯ button until clicked
+                property bool collapseTray: false
                 property bool workspaceIconTint: true
             }
 

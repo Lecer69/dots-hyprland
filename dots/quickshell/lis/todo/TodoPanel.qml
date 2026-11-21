@@ -17,7 +17,7 @@ PanelFrame {
     // Can't be renamed or deleted
     readonly property bool inDaily: root.selectedList === TodoService.dailyList
     property bool deleteArmed: false
-    // Ids of the tasks with their description open
+    // The task with its description open, alone in the list
     property var expanded: []
     // While dragging over the lists: the one under it
     property var dropList: null
@@ -32,6 +32,9 @@ PanelFrame {
     // Daily tasks reset instead
     readonly property int clearableCount: root.tasks.filter(t => t.done && t.list !== TodoService.dailyList).length
     readonly property Item initialFocus: input
+
+    // p in the scene
+    signal pressedAnywhere(point p)
 
     title: "To-do"
     subtitle: {
@@ -51,7 +54,7 @@ PanelFrame {
     }
 
     function toggleExpanded(id: real): void {
-        root.expanded = root.expanded.includes(id) ? root.expanded.filter(e => e !== id) : root.expanded.concat([id]);
+        root.expanded = root.expanded.includes(id) ? [] : [id];
     }
 
     function listName(id: real): string {
@@ -658,6 +661,14 @@ PanelFrame {
                                     onDragEnded: root.dragEnd()
                                     onMenuRequested: (p, keyboard) => moveMenu.open(item, wrap.modelData, item.mapToItem(moveMenu, p.x, p.y), keyboard)
                                 }
+
+                                Connections {
+                                    target: root
+
+                                    function onPressedAnywhere(p: point): void {
+                                        item.collapseUnless(p)
+                                    }
+                                }
                             }
                         }
                     }
@@ -695,5 +706,16 @@ PanelFrame {
         anchors.fill: parent
         anchors.topMargin: -root.headerHeight
         onMoved: (opener, id, list) => root.moveTask(opener, id, list)
+    }
+
+    // Sees every press, then lets it through
+    MouseArea {
+        anchors.fill: parent
+        anchors.topMargin: -root.headerHeight
+        acceptedButtons: Qt.AllButtons
+        onPressed: mouse => {
+            root.pressedAnywhere(mapToItem(null, mouse.x, mouse.y))
+            mouse.accepted = false
+        }
     }
 }

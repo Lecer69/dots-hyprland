@@ -175,9 +175,9 @@ PanelWindow {
 
             anchors.fill: parent
             radius: width / 2
-            color: action.lit ? Theme.fill("#1a1a1a") : Theme.fill("#141414")
+            color: action.lit ? Theme.adapt("#1a1a1a") : Theme.adapt("#141414")
             border.width: 1
-            border.color: action.lit ? action.accent : Theme.fill("#2a2a2a")
+            border.color: action.lit ? action.accent : Theme.adapt("#2a2a2a")
 
             Behavior on color { ColorAnimation { duration: 120 } }
             Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -221,8 +221,8 @@ PanelWindow {
             width: tipText.implicitWidth + 24
             height: tipText.implicitHeight + 14
             radius: height / 2
-            color: Theme.fill("#121212")
-            border.color: Theme.fill("#2a2a2a")
+            color: Theme.adapt("#121212")
+            border.color: Theme.adapt("#2a2a2a")
             border.width: 1
             opacity: action.lit ? 1 : 0
             visible: opacity > 0.01

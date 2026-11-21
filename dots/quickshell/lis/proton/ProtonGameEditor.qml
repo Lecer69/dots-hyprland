@@ -13,6 +13,7 @@ ColumnLayout {
     property var tools: []
     property bool steamRunning: false
     property bool steam: false
+    property bool direct: false
     property bool hasPrefix: false
 
     // A tool that's gone stays selected, under its own name
@@ -21,6 +22,7 @@ ColumnLayout {
 
     signal launchEdited(string options)
     signal toolChosen(string name)
+    signal directToggled(bool on)
     signal deletePrefixRequested
     signal removeRequested
 
@@ -66,6 +68,18 @@ ColumnLayout {
         options: root.choices.map(t => t.label)
         value: root.choices.find(t => t.name === root.tool)?.label ?? ""
         onSelected: label => root.toolChosen(root.choices.find(t => t.label === label).name)
+    }
+
+    // Its own file, so it can change while Steam runs
+    CheckRow {
+        visible: !root.steam
+        Layout.topMargin: 6
+        Layout.leftMargin: -16
+        Layout.rightMargin: -16
+        label: "Run Without Steam"
+        description: "Play starts it with its Proton, or natively, and Steam stays closed"
+        checked: root.direct
+        onToggled: value => root.directToggled(value)
     }
 
     RowLayout {

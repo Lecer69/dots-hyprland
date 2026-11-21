@@ -260,6 +260,14 @@ Item {
                 }
             }
             SettingRow {
+                label: "Collapse Tray Icons"
+                description: "Hide tray icons behind a ⋯ button that shows them on click"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.collapseTray
+                    onToggled: v => SettingsData.s.bar.collapseTray = v
+                }
+            }
+            SettingRow {
                 label: "Tint Workspace Icons"
                 description: "Colorize workspace app icons with the accent color"
                 ToggleSwitch {

@@ -77,7 +77,10 @@ PanelWindow {
     onCurrentWsChanged: updatePageStart()
     onPageSizeChanged: updatePageStart()
     onAccessibleWorkspaceIdsChanged: updatePageStart()
-    Component.onCompleted: updatePageStart()
+    Component.onCompleted: {
+        updatePageStart()
+        bar.showTitle()
+    }
 
     readonly property var accessibleWorkspaceIds: {
         if (!bar.onlyAccessibleWorkspaces)
@@ -99,8 +102,65 @@ PanelWindow {
         return arr
     }
 
-    readonly property Toplevel activeWindow: ToplevelManager.activeToplevel
-    readonly property bool activeMaximized: ((HyprlandData.clientForToplevel(activeWindow)?.fullscreen ?? 0) & 1) !== 0
+    // This screen's window: the focused one if it's here, else the last focused on this workspace
+    readonly property HyprlandToplevel screenToplevel: {
+        const ws = bar.monitor?.activeWorkspace
+        if (!ws)
+            return null
+        const active = Hyprland.activeToplevel
+        if (active && active.workspace?.id === ws.id)
+            return active
+        const last = HyprlandData.windowList
+            .filter(w => w.workspace?.id === ws.id && !w.hidden)
+            .reduce((best, w) => !best || w.focusHistoryID < best.focusHistoryID ? w : best, null)
+        return last ? Hyprland.toplevels.values.find(t => "0x" + t.address === last.address) ?? null : null
+    }
+    readonly property var screenClient: bar.screenToplevel ? HyprlandData.windowByAddress["0x" + bar.screenToplevel.address] : null
+    readonly property bool activeMaximized: ((bar.screenClient?.fullscreen ?? 0) & 1) !== 0
+    readonly property string liveTitle: bar.screenToplevel?.title ?? ("Desktop - Workspace " + (bar.monitor?.activeWorkspace?.id ?? "?"))
+    property string shownTitle: ""
+    property string shownAppId: ""
+    // When the title or the window last changed, and when the workspace did
+    property real _titleAt: 0
+    property real _switchAt: 0
+
+    function showTitle(): void {
+        titleSettle.stop()
+        bar.shownTitle = bar.liveTitle
+        bar.shownAppId = bar.screenToplevel?.wayland?.appId ?? bar.screenClient?.class ?? ""
+    }
+
+    // Wine windows can trade focus or retitle many times a second: the first stays until a quiet second
+    function titleChanged(): void {
+        const now = Date.now()
+        // The new workspace's window can come a moment after the switch
+        if (now - bar._switchAt < 200) {
+            bar.showTitle()
+            return
+        }
+        const quiet = now - bar._titleAt >= titleSettle.interval
+        bar._titleAt = now
+        if (quiet)
+            bar.showTitle()
+        else
+            titleSettle.restart()
+    }
+
+    readonly property int titleWorkspace: bar.monitor?.activeWorkspace?.id ?? -1
+    onTitleWorkspaceChanged: {
+        bar._switchAt = Date.now()
+        bar._titleAt = 0
+        bar.showTitle()
+    }
+    onLiveTitleChanged: bar.titleChanged()
+    onScreenToplevelChanged: bar.titleChanged()
+
+    Timer {
+        id: titleSettle
+
+        interval: 1000
+        onTriggered: bar.showTitle()
+    }
 
     property bool sidebarOpen: false
     signal sidebarRequested()
@@ -168,7 +228,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter
                         width: Math.min(implicitWidth, 400)
                         elide: Text.ElideRight
-                        text: ToplevelManager.activeToplevel?.title ?? ("Desktop - Workspace " + (bar.monitor?.activeWorkspace?.id ?? "?"))
+                        text: bar.shownTitle
                         font.pixelSize: 14
                         font.weight: Font.Medium
                         color: Theme.adapt("#bdbdbd")
@@ -179,7 +239,7 @@ PanelWindow {
                     id: windowAppId
                     visible: !bar.compact
                     elide: Text.ElideRight
-                    text: ToplevelManager.activeToplevel?.appId ?? ""
+                    text: bar.shownAppId
                     font.pixelSize: 11
                     color: Theme.adapt("#909090")
                 }

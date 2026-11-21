@@ -6,6 +6,8 @@
 #   proton-games.py add-game <name> <exe> <options> <tool>
 #   proton-games.py remove-game <id>              non-Steam only; the game's own files stay
 #   proton-games.py delete-prefix <id>
+#   proton-games.py set-direct <id> <0|1>        non-Steam only: Play runs it without Steam
+#   proton-games.py run <id>                      runs a non-Steam game with its Proton, or natively
 #   proton-games.py list-tools                    prints JSON: { installed, available }
 #   proton-games.py releases                      prints JSON: { releases, error }
 #   proton-games.py install <source> [old tool]   the old tool's games move over, then it's deleted
@@ -18,6 +20,7 @@ import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import struct
@@ -64,6 +67,8 @@ RELEASES_MAX_AGE = 1800
 # Direct first, then the environment's proxies and the usual ports of local proxy apps
 PROXY_VARS = ("https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "http_proxy", "HTTP_PROXY")
 PROXY_PORTS = ("http://127.0.0.1:10808", "http://127.0.0.1:7890", "http://127.0.0.1:2080", "socks5h://127.0.0.1:1080")
+DIRECT_FILE = os.path.expanduser("~/.config/lis/proton.json")
+WINDOWS_EXE = re.compile(r"\.(exe|bat|msi|lnk)$", re.IGNORECASE)
 # Roughly how much bigger a tool gets when unpacked
 UNPACKED_RATIO = 4
 
@@ -377,6 +382,8 @@ def shortcuts(path, libraries):
             "install": shortcut_folder(entry.get("startdir", "").strip('"'), exe),
             "runnable": bool(app_id) and (os.path.isfile(exe) or shutil.which(exe) is not None),
             "launch": entry.get("launchoptions", ""),
+            "exe": exe,
+            "start": entry.get("startdir", "").strip('"'),
         })
     return games
 
@@ -391,7 +398,16 @@ def steam_roots():
     return roots
 
 
+def direct_ids():
+    try:
+        with open(DIRECT_FILE) as file:
+            return set(json.load(file).get("direct", []))
+    except (OSError, ValueError, AttributeError):
+        return set()
+
+
 def list_games():
+    direct = direct_ids()
     games = {}
     tools = {"": "Default"}
     for root in steam_roots():
@@ -411,6 +427,7 @@ def list_games():
             game["tool"] = mapping.string(game["id"], "name") if mapping and game["id"] else ""
             game["proton"] = proton_version(game["prefix"])
             game["root"] = root
+            game["direct"] = not game["steam"] and game["id"] in direct
             games[game["id"] or game["name"]] = game
         for name, label, _ in official_tools(root):
             tools.setdefault(name, label)
@@ -582,6 +599,75 @@ def delete_prefix(app_id):
     if os.path.basename(os.path.dirname(prefix)) != "compatdata" or os.path.islink(prefix):
         raise Refused("Not a prefix folder")
     shutil.rmtree(prefix)
+
+
+def set_direct(app_id, on):
+    if find_game(app_id)["steam"]:
+        raise Refused("Steam runs its own games")
+    ids = direct_ids()
+    if on == "1":
+        ids.add(app_id)
+    else:
+        ids.discard(app_id)
+    os.makedirs(os.path.dirname(DIRECT_FILE), exist_ok=True)
+    temp = DIRECT_FILE + ".lis-temp"
+    with open(temp, "w") as file:
+        json.dump({"direct": sorted(ids)}, file, indent=2)
+    os.replace(temp, DIRECT_FILE)
+
+
+def tool_path(root, name):
+    for tool in custom_tools(root):
+        if tool["name"] == name and os.path.isfile(os.path.join(tool["path"], "proton")):
+            return tool["path"]
+    for tool_name, _, app_id in official_tools(root):
+        if tool_name != name:
+            continue
+        for library in library_paths(root):
+            folder = load_vdf(os.path.join(library, "steamapps/appmanifest_%s.acf" % app_id)).string("AppState", "installdir")
+            path = os.path.join(library, "steamapps/common", folder) if folder else ""
+            if path and os.path.isfile(os.path.join(path, "proton")):
+                return path
+    return ""
+
+
+# What Steam would run: the game's Proton, else the default one for a Windows exe, else the exe itself
+def run_game(app_id):
+    game = find_game(app_id)
+    if game["steam"]:
+        raise Refused("Steam runs its own games")
+    exe = game["exe"]
+    if not (os.path.isfile(exe) or shutil.which(exe)):
+        raise Refused("%s isn't there anymore" % exe)
+    root = game["root"]
+    env = dict(os.environ, SteamAppId=app_id, SteamGameId=app_id)
+    command = [exe]
+    tool = game["tool"]
+    if not tool and WINDOWS_EXE.search(exe):
+        mapping = load_vdf(os.path.join(root, "config/config.vdf")).get("InstallConfigStore", *STEAM_KEYS, "CompatToolMapping")
+        tool = (mapping.string("0", "name") if mapping else "") or "proton_experimental"
+    if tool:
+        proton = tool_path(root, tool)
+        if not proton:
+            raise Refused("%s isn't installed" % tool)
+        prefix = game["prefix"] or os.path.join(root, "steamapps/compatdata", app_id)
+        os.makedirs(prefix, exist_ok=True)
+        env.update(STEAM_COMPAT_DATA_PATH=prefix, STEAM_COMPAT_CLIENT_INSTALL_PATH=root,
+                   STEAM_COMPAT_INSTALL_PATH=game["install"] or os.path.dirname(exe))
+        command = [os.path.join(proton, "proton"), "waitforexitandrun", exe]
+    quoted = " ".join(shlex.quote(part) for part in command)
+    options = game["launch"].strip()
+    line = options.replace("%command%", quoted) if "%command%" in options else (quoted + " " + options).strip()
+    os.chdir(game["start"] if os.path.isdir(game["start"]) else game["install"] or os.path.dirname(exe) or "/")
+    os.execvpe("sh", ["sh", "-c", line], env)
+
+
+def run_or_notify(app_id):
+    try:
+        run_game(app_id)
+    except (Refused, OSError) as error:
+        subprocess.run(["notify-send", "-a", "Proton", "Couldn't start the game", str(error)])
+        raise
 
 
 def folder_size(path):
@@ -853,6 +939,8 @@ COMMANDS = {
     "remove-game": (remove_game, (1,), True),
     "delete-prefix": (delete_prefix, (1,), True),
     "delete-tool": (delete_tool, (1,), True),
+    "set-direct": (set_direct, (2,), False),
+    "run": (run_or_notify, (1,), False),
     "list-tools": (lambda: print(json.dumps(list_tools())), (0,), False),
     "releases": (lambda: print(json.dumps(list_releases())), (0,), False),
     "install": (install, (1, 2), False),

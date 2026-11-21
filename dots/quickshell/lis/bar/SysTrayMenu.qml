@@ -11,6 +11,9 @@ PanelWindow {
     property var trayItem: null
     property bool isOpen: false
     property Item anchorItem: null
+    // The side facing the bar: it grows from there and slides out of it
+    property int growFrom: Item.Top
+    property point slide: Qt.point(0, -6)
 
     // Stays mapped while the menu fades out
     visible: isOpen || menuFrame.opacity > 0.01
@@ -94,15 +97,23 @@ PanelWindow {
         if (distTop <= distLeft && distTop <= distRight && distTop <= distBottom) {
             py = by + bh + 6
             px = cx - fw / 2
+            root.growFrom = Item.Top
+            root.slide = Qt.point(0, -6)
         } else if (distBottom <= distLeft && distBottom <= distRight) {
             py = by - fh - 6
             px = cx - fw / 2
+            root.growFrom = Item.Bottom
+            root.slide = Qt.point(0, 6)
         } else if (distLeft <= distRight) {
             px = bx + bw + 6
             py = cy - fh / 2
+            root.growFrom = Item.Left
+            root.slide = Qt.point(-6, 0)
         } else {
             px = bx - fw - 6
             py = cy - fh / 2
+            root.growFrom = Item.Right
+            root.slide = Qt.point(6, 0)
         }
 
         menuFrame.x = Math.max(8, Math.min(sw - fw - 8, px))
@@ -176,9 +187,9 @@ PanelWindow {
         width: 280
         height: menuCol.implicitHeight + 12
         radius: 10
-        color: Theme.hover
+        color: Theme.adapt("#161616")
         border.width: 1
-        border.color: Theme.fill("#242424")
+        border.color: Theme.adapt("#242424")
 
         // Entries load async; keep it placed as it grows
         onHeightChanged: if (root.isOpen) root.reposition()
@@ -194,11 +205,17 @@ PanelWindow {
         }
 
         opacity: root.isOpen ? 1 : 0
-        scale: root.isOpen ? 1 : 0.98
-        transformOrigin: Item.Top
+        scale: root.isOpen ? 1 : 0.92
+        transformOrigin: root.growFrom
+        transform: Translate {
+            x: root.isOpen ? 0 : root.slide.x
+            y: root.isOpen ? 0 : root.slide.y
+            Behavior on x { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+        }
 
-        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-        Behavior on scale { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+        Behavior on opacity { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
 
         MouseArea {
             anchors.fill: parent
@@ -222,7 +239,7 @@ PanelWindow {
                 Rectangle {
                     anchors.fill: parent
                     radius: 8
-                    color: backMouse.containsMouse ? Theme.fill("#262626") : "transparent"
+                    color: backMouse.containsMouse ? Theme.adapt("#262626") : "transparent"
 
                     RowLayout {
                         anchors.fill: parent
@@ -262,7 +279,7 @@ PanelWindow {
                 visible: root.inSubmenu
                 width: menuCol.width
                 height: 1
-                color: Theme.fill("#242424")
+                color: Theme.adapt("#242424")
             }
 
             Item {
@@ -288,7 +305,7 @@ PanelWindow {
                 visible: !root.inSubmenu && (root.trayItem?.title ?? "") !== ""
                 width: menuCol.width
                 height: 1
-                color: Theme.fill("#242424")
+                color: Theme.adapt("#242424")
             }
 
             Repeater {
@@ -332,14 +349,14 @@ PanelWindow {
                         anchors.leftMargin: 12
                         anchors.rightMargin: 12
                         height: 1
-                        color: Theme.fill("#242424")
+                        color: Theme.adapt("#242424")
                     }
 
                     Rectangle {
                         visible: !modelData.isSeparator
                         anchors.fill: parent
                         radius: 8
-                        color: itemMouse.containsMouse || entry.activeFocus ? Theme.fill("#262626") : "transparent"
+                        color: itemMouse.containsMouse || entry.activeFocus ? Theme.adapt("#262626") : "transparent"
 
                         RowLayout {
                             anchors.fill: parent

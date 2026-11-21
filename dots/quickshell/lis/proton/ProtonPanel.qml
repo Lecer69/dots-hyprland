@@ -23,6 +23,7 @@ PanelFrame {
     property bool _closeAsked: false
     property var _writes: []
     property string _pendingRun: ""
+    property string _pendingDirect: ""
 
     readonly property var _doneTexts: ({
         "set-launch": "Saved",
@@ -30,7 +31,8 @@ PanelFrame {
         "add-game": "Game added",
         "remove-game": "Game removed",
         "delete-prefix": "Prefix deleted",
-        "delete-tool": "Version deleted"
+        "delete-tool": "Version deleted",
+        "set-direct": "Saved"
     })
 
     signal written(string command, bool ok)
@@ -82,18 +84,25 @@ PanelFrame {
     }
 
     // After the writes: Steam wouldn't read them once it's started
-    function play(runId: string): void {
+    function play(game: var): void {
         games.commit()
-        root._pendingRun = runId
+        if (game.direct)
+            root._pendingDirect = game.id
+        else
+            root._pendingRun = game.runId
         root.runPending()
         root.closeRequested()
     }
 
     function runPending(): void {
-        if (root._pendingRun === "" || writer.running || root._writes.length > 0)
+        if (writer.running || root._writes.length > 0)
             return
-        root.steamUrl("steam://rungameid/" + root._pendingRun)
+        if (root._pendingRun !== "")
+            root.steamUrl("steam://rungameid/" + root._pendingRun)
+        if (root._pendingDirect !== "")
+            Quickshell.execDetached(["setsid", "-f", "python3", root.script, "run", root._pendingDirect])
         root._pendingRun = ""
+        root._pendingDirect = ""
     }
 
     function closeSteam(): void {
