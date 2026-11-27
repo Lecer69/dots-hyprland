@@ -85,11 +85,11 @@ hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)
 hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, move = {"(monitor_w*0.73)", "(monitor_h*0.72)"} })
 hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, size = {"(monitor_w*0.25)", "(monitor_h*0.25)"} })
 hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, float = true})
-hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, pin = true})
+hl.window_rule({match = {title = "^([Pp]icture[-\\s]?[Ii]n[-\\s]?[Pp]icture)(.*)$" }, pin = false})
 
 -- Screen sharing
 hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" }, float = true})
-hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" }, pin = true})
+hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" }, pin = false})
 hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" }, no_blur = true})
 hl.window_rule({match = {title = ".*is sharing (a window|your screen).*" }, move = {"(monitor_w*.5-window_w*.5)", "(monitor_h-window_h-12)"} })
 
@@ -99,6 +99,7 @@ hl.window_rule({match = {title = "^(Add Non-Steam Game)(.*)$" }, float = true})
 
 -- Tearing
 hl.window_rule({match = {class = "^(osu!\\.exe)$"}, immediate = true})
+hl.window_rule({match = {class = "^(neki\\.exe)$"}, immediate = true})
 hl.window_rule({match = {class = "^(steam_app).*"}, immediate = true})
 hl.window_rule({match = {title = "(?i).*minecraft.*"}, immediate = true})
 hl.window_rule({match = {title = ".*\\.exe"}, immediate = true})
@@ -106,13 +107,13 @@ hl.window_rule({match = {class = "^()$", title = "^()$"}, immediate = true})
 
 -- Wobble
 hl.window_rule({match = {class = "^(osu!\\.exe)$"}, no_wobble = true})
+hl.window_rule({match = {class = "^(neki!\\.exe)$"}, no_wobble = true})
 hl.window_rule({match = {class = "^(steam_app).*"}, no_wobble = true})
 hl.window_rule({match = {title = "(?i).*minecraft.*"}, no_wobble = true})
 hl.window_rule({match = {title = ".*\\.exe"}, no_wobble = true})
 hl.window_rule({match = {class = "^()$", title = "^()$"}, no_wobble = true})
 
 -- Follow mouse
-hl.window_rule({match = {class = "^(osu!\\.exe)$"}, no_follow_mouse = true})
 hl.window_rule({match = {class = "^()$", title = "^()$"}, no_follow_mouse = true})
 hl.window_rule({match = {title = ".*\\.exe"}, no_follow_mouse = true})
 

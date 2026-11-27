@@ -14,9 +14,12 @@ hl.bind("SUPER + V", hl.dsp.global("quickshell:launcherClipboard"), { descriptio
 hl.bind("SUPER + Period", hl.dsp.global("quickshell:launcherEmojis"), { description = "Shell: Toggle emojies" })
 hl.bind("SUPER + Slash", hl.dsp.global("quickshell:cheatsheet"), { description = "Shell: Toggle cheatsheet" })
 hl.bind("SUPER + G", hl.dsp.global("quickshell:gamma"), { description = "Shell: Toggle gamma settings" })
-hl.bind("SUPER + N", hl.dsp.global("quickshell:internetusage"), { description = "Shell: Toggle Internet Usage panel" })
+hl.bind("SUPER + N", hl.dsp.global("quickshell:notes"), { description = "Shell: Toggle Notes panel" })
+hl.bind("SUPER + P", hl.dsp.global("quickshell:proton"), { description = "Shell: Toggle Proton Games panel" })
+hl.bind("SUPER + T", hl.dsp.global("quickshell:todo"), { description = "Shell: Toggle To-Do panel" })
 hl.bind("SUPER + Y", hl.dsp.global("quickshell:wellbeing"), { description = "Shell: Digital Wellbeing panel" })
 hl.bind("SUPER + O", hl.dsp.global("quickshell:notificationCenter"), { description = "Shell: Notification Center panel" })
+hl.bind("SUPER + CTRL + G", hl.dsp.global("quickshell:displays"), { description = "Shell: Toggle Display panel" })
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebar"), { description = "Shell: Toggle sidebar" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.global("quickshell:leftsidebar"), { description = "Shell: Toggle left sidebar" })
 
@@ -167,7 +170,7 @@ hl.bind("SUPER + F", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "t
     { description = "Window: Fullscreen" })
 hl.bind("SUPER + ALT + F", hl.dsp.window.fullscreen_state({ internal = 0, client = 3, action = "toggle" }),
     { description = "Window: Fullscreen spoof" })
-hl.bind("SUPER + P", hl.dsp.window.pin(), { description = "Window: Pin" })
+hl.bind("SUPER + CTRL + P", hl.dsp.window.pin(), { description = "Window: Pin" })
 
 --#/# bind = SUPER+ALT, Hash,, -- Send to workspace -- (1, 2, 3,...)
 for i = 1, 10 do
@@ -252,7 +255,6 @@ hl.bind("SHIFT + CTRL + S", hl.dsp.exec_cmd(yd .. "mousemove -w -x 0 -y -1"), { 
 --##! Apps
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" })
 hl.bind("SUPER + D", hl.dsp.exec_cmd("discord"), { description = "App: Discord" })
-hl.bind("SUPER + T", hl.dsp.exec_cmd("teamspeak3"), { description = "App: TeamSpeak3" })
 hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify-launcher --skip-update"), { description = "App: Spotify" })
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager), { description = "App: File manager" })
 hl.bind("SUPER + W", hl.dsp.exec_cmd(browser), { description = "App: Browser" })

@@ -6,5 +6,4 @@ wl-gammactl-rust               # gamma panel
 python-materialyoucolor
 kde-material-you-colors        # KDE colors from the theme color
 breeze-plus                    # icon theme kde-material-you-colors sets
-ttf-google-sans-flex-variable  # font for fuzzel, GTK 4 and hyprlock
 mpvpaper                       # MPV Wallpaper
