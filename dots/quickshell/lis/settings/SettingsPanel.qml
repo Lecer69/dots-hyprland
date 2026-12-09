@@ -251,7 +251,8 @@ Rectangle {
             IdlePage {}
             DevicesPage {}
             PhonePage {}
-            OsuPage {}
+            GamingPage {}
+            MusicPage {}
             StoragePage {}
             DotsUpdaterPage {}
         }

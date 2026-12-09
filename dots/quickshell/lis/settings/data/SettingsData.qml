@@ -28,7 +28,14 @@ Singleton {
                 writeAdapter()
         }
 
-        onLoaded: root._ready = true
+        onLoaded: {
+            root._ready = true;
+            if (!adapter.music.downloadFormatMigrated) {
+                if (adapter.music.downloadFormat === "mp3")
+                    adapter.music.downloadFormat = "best";
+                adapter.music.downloadFormatMigrated = true;
+            }
+        }
 
         // Only seed when there's no file; writing on other failures could lose the user's settings
         onLoadFailed: error => {
@@ -59,6 +66,8 @@ Singleton {
                 property bool panelWallpaper: false
                 property string panelWallpaperImage: ''
                 property real panelWallpaperDim: 0.75
+                property bool panelWallpaperBlur: false
+                property int panelWallpaperBlurRadius: 24
             }
 
             // On/off, the timeout and history are in general
@@ -190,13 +199,30 @@ Singleton {
                 property int suspendLevel: 3
             }
 
-            property JsonObject osu: JsonObject {
+            property JsonObject gaming: JsonObject {
+                // Window app ids that count as a game
+                property var appIds: ["osu!", "osu.exe", "neki.exe"]
                 property bool disableNotifications: true
                 property bool backdropOtherMonitors: false
                 property real backdropOpacity: 0.6
                 property string backdropColor: "#000000"
                 // ms
                 property int backdropFadeDuration: 400
+                // Warns when gamemoderun starts on a power profile that isn't performance
+                property bool warnPowerProfile: true
+            }
+
+            // scripts/lis-music.py
+            property JsonObject music: JsonObject {
+                // Empty follows the last folder a download went to
+                property string downloadDir: ''
+                property string downloadFormat: 'best'
+                property bool downloadFormatMigrated: false
+                // Optional proxy for Spotify lookup, artwork and yt-dlp
+                property string proxyUrl: ''
+                // Login buttons opt in to cookies from the XDG default browser
+                property bool youtubeLoginEnabled: false
+                property bool spotifyLoginEnabled: false
             }
 
             // ~/.config/hypr/hyprland/scripts/cleanup.sh

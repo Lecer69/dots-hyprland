@@ -12,6 +12,19 @@ Rectangle {
     color: Theme.panel
     border.color: Theme.border
     border.width: 1
+    opacity: root.appeared && !root.leaving ? 1 : 0
+
+    Behavior on opacity {
+        NumberAnimation {
+            duration: 150
+            easing.type: Easing.OutCubic
+        }
+    }
+
+    property bool appeared: false
+    property bool leaving: false
+
+    Component.onCompleted: root.appeared = true
 
     signal dismissed
 
@@ -384,12 +397,5 @@ Rectangle {
                 }
             }
         }
-    }
-
-    NumberAnimation on opacity {
-        running: true
-        from: 0
-        to: 1
-        duration: 150
     }
 }

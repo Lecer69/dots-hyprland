@@ -66,6 +66,24 @@ ScrollView {
                 onChanged: v => SettingsData.s.general.panelWallpaperDim = v
             }
         }
+        SettingRow {
+            label: "Panel Image Blur"
+            description: "Blurs the image behind panels"
+            available: SettingsData.s.general.panelWallpaper
+            ToggleSwitch {
+                checked: SettingsData.s.general.panelWallpaperBlur
+                onToggled: v => SettingsData.s.general.panelWallpaperBlur = v
+            }
+        }
+        SettingRow {
+            label: "Blur Strength"
+            available: SettingsData.s.general.panelWallpaper && SettingsData.s.general.panelWallpaperBlur
+            IntSlider {
+                from: 1; to: 64; stepSize: 1
+                value: SettingsData.s.general.panelWallpaperBlurRadius
+                onChanged: v => SettingsData.s.general.panelWallpaperBlurRadius = v
+            }
+        }
 
         SettingRow {
             label: "Accent Color"

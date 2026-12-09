@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import Quickshell.Services.Mpris
 import qs.settings.data
 import qs.common
+import qs.music
 
 Item {
     id: root
@@ -23,6 +24,12 @@ Item {
         return playing ?? any
     }
 
+    // Keep the bar useful even if Quickshell's MPRIS discovery has not caught
+    // up with the local player yet.
+    readonly property bool localMusicActive: MusicService.track !== null
+        && MusicService.status !== "Stopped"
+        && (MusicService.playing || root.activePlayer === null
+            || String(root.activePlayer.dbusName ?? "").includes("lis_music_"))
     readonly property int idleTimeoutMs: 300000
 
     property var activePlayer: null
@@ -77,7 +84,7 @@ Item {
     // Mpris has no playersChanged signal, so a timer polls
     Component.onCompleted: root.syncPlayer()
 
-    readonly property bool hasMedia: activePlayer !== null
+    readonly property bool hasMedia: activePlayer !== null || root.localMusicActive
     property bool panelOpen: false
 
     // Built on the first open
@@ -101,7 +108,8 @@ Item {
             Layout.preferredHeight: 15
             Layout.alignment: Qt.AlignVCenter
 
-            property bool playing: root.activePlayer ? root.activePlayer.isPlaying : false
+            property bool playing: root.localMusicActive ? MusicService.playing
+                : root.activePlayer ? root.activePlayer.isPlaying : false
 
             opacity: playing ? 1.0 : 0.4
             Behavior on opacity { NumberAnimation { duration: 200 } }
@@ -140,6 +148,11 @@ Item {
             Layout.maximumWidth: 220
             elide: Text.ElideRight
             text: {
+                if (root.localMusicActive) {
+                    const title = MusicService.track?.title || "Unknown Title";
+                    const artist = MusicService.track?.artist || "";
+                    return artist ? artist + " – " + title : title;
+                }
                 if (!root.activePlayer) return ""
                 const t = root.activePlayer.trackTitle || "Unknown Title"
                 const a = root.activePlayer.trackArtist
@@ -157,7 +170,7 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         z: 10
-        onClicked: root.panelOpen = !root.panelOpen
+        onClicked: if (root.activePlayer) root.panelOpen = !root.panelOpen
     }
 
     Loader {

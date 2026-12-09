@@ -15,6 +15,7 @@ QtObject {
     id: root
 
     property bool isLocked: false
+    readonly property bool secure: _wlLock.secure
     signal lockedChanged()
 
     onIsLockedChanged: PhoneService.reportLock(root.isLocked)
@@ -395,7 +396,7 @@ QtObject {
 
         WlSessionLockSurface {
             id: lockSurfaceRoot
-            color: "transparent"
+            color: "#000000"
 
             readonly property bool isVertical: screen ? screen.height > screen.width : false
             readonly property bool blockThisScreen: SettingsData.s.lockScreen.blockVerticalScreens && isVertical

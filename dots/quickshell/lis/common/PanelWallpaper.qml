@@ -14,6 +14,8 @@ Singleton {
     // "" follows each screen's wallpaper
     readonly property string image: root.general.panelWallpaperImage ?? ""
     readonly property real dim: root.general.panelWallpaperDim ?? 0.75
+    readonly property bool blur: root.general.panelWallpaperBlur ?? false
+    readonly property int blurRadius: root.general.panelWallpaperBlurRadius ?? 24
     readonly property bool picking: picker.running
 
     function pick(): void {

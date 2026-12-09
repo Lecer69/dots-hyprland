@@ -26,6 +26,8 @@ ColumnLayout {
     property bool _scanned: false
     // The open editor
     property Item _editor: null
+    // The file chooser was opened from the editor, not the add form
+    property bool _browsingEditor: false
 
     readonly property int shownCount: root.games.filter(game => root.matches(game, root.filterText)).length
     readonly property bool panelShown: root.panel.shown
@@ -47,8 +49,9 @@ ColumnLayout {
         return words === "" || game.name.toLowerCase().includes(words) || game.id.includes(words)
     }
 
-    function details(game: var): string {
-        return [game.id, game.prefix !== "" ? game.proton : "No prefix", game.steam ? "" : game.direct ? "Non-Steam, without Steam" : "Non-Steam"]
+    function details(game: var, exes: var, terminal: bool): string {
+        return [game.id, game.prefix !== "" ? game.proton : "No prefix", game.steam ? "" : game.direct ? "Non-Steam, without Steam" : "Non-Steam",
+                exes.length > 1 ? exes.length + " executables" : "", terminal ? "In a terminal" : ""]
             .filter(part => part !== "").join(" · ")
     }
 
@@ -75,7 +78,11 @@ ColumnLayout {
     }
 
     function setPicked(path: string): void {
-        addForm.item?.setExe(path)
+        if (root._browsingEditor && root._editor)
+            root._editor.setPicked(path)
+        else
+            addForm.item?.setExe(path)
+        root._browsingEditor = false
     }
 
     function refocus(): void {
@@ -90,7 +97,7 @@ ColumnLayout {
 
         function onWritten(command: string, ok: bool): void {
             // Rows show what was saved; they're read again on the next open
-            if (ok && (command === "set-launch" || command === "set-tool" || command === "set-direct")) {
+            if (ok && (command === "set-launch" || command === "set-tool" || command === "set-direct" || command === "set-terminal" || command === "set-exes")) {
                 root._output = ""
                 return
             }
@@ -213,7 +220,10 @@ ColumnLayout {
                 sourceComponent: ProtonAddGame {
                     tools: root.tools
                     steamRunning: root.panel.steamRunning
-                    onBrowseRequested: root.panel.pickFile()
+                    onBrowseRequested: {
+                        root._browsingEditor = false
+                        root.panel.pickFile()
+                    }
                     onCancelRequested: root.toggleAddForm()
                     onAddRequested: (name, exe, options, tool) => root.panel.write(["add-game", name, exe, options, tool])
                 }
@@ -238,6 +248,12 @@ ColumnLayout {
                     property string launch: game.modelData.launch
                     property string tool: game.modelData.tool
                     property bool direct: game.modelData.direct
+                    property bool terminal: game.modelData.terminal
+                    property var exes: game.modelData.exes
+                    property string activeExe: game.modelData.activeExe
+                    property string exe: game.modelData.exe
+                    property string shortcutExe: game.modelData.shortcutExe
+                    property bool runnable: game.modelData.runnable
 
                     visible: root.matches(game.modelData, root.filterText)
                     spacing: 0
@@ -245,7 +261,7 @@ ColumnLayout {
 
                     SettingRow {
                         label: game.modelData.name
-                        description: root.details(game.modelData)
+                        description: root.details(game.modelData, game.exes, game.terminal)
 
                         Row {
                             spacing: 6
@@ -255,9 +271,24 @@ ColumnLayout {
 
                                 text: "Play"
                                 above: search
-                                enabled: game.modelData.runnable
+                                enabled: game.runnable
                                 KeyNavigation.right: prefixButton
-                                onClicked: root.panel.play({ id: game.modelData.id, runId: game.modelData.runId, direct: game.direct })
+                                onClicked: {
+                                    const existing = game.exes.filter(exe => exe.exists)
+                                    if (existing.length > 1)
+                                        root.panel.chooseExe({
+                                            id: game.modelData.id,
+                                            runId: game.modelData.runId,
+                                            direct: game.direct,
+                                            terminal: game.terminal,
+                                            exe: game.shortcutExe,
+                                            name: game.modelData.name,
+                                            exes: game.exes,
+                                            activeExe: game.activeExe
+                                        }, playButton)
+                                    else
+                                        root.panel.play(game.modelData, existing[0]?.path ?? "", game.shortcutExe)
+                                }
                             }
 
                             ListButton {
@@ -315,7 +346,10 @@ ColumnLayout {
                             steamRunning: root.panel.steamRunning
                             steam: game.modelData.steam
                             direct: game.direct
+                            terminal: game.terminal
                             hasPrefix: game.modelData.prefix !== ""
+                            exes: game.exes
+                            activeExe: game.activeExe
                             onLaunchEdited: options => {
                                 game.launch = options
                                 root.panel.write(["set-launch", game.modelData.id, options])
@@ -327,6 +361,22 @@ ColumnLayout {
                             onDirectToggled: on => {
                                 game.direct = on
                                 root.panel.write(["set-direct", game.modelData.id, on ? "1" : "0"])
+                            }
+                            onTerminalToggled: on => {
+                                game.terminal = on
+                                root.panel.write(["set-terminal", game.modelData.id, on ? "1" : "0"])
+                            }
+                            onExesEdited: (paths, active) => {
+                                game.exes = paths.map(path => ({ path: path, exists: true }))
+                                game.activeExe = active
+                                // The script syncs the shortcut while Steam is closed, and editing needs it closed
+                                game.shortcutExe = active
+                                game.runnable = paths.length > 0
+                                root.panel.write(["set-exes", game.modelData.id, JSON.stringify({ paths: paths, active: active })])
+                            }
+                            onBrowseRequested: {
+                                root._browsingEditor = true
+                                root.panel.pickFile()
                             }
                             onDeletePrefixRequested: root.panel.write(["delete-prefix", game.modelData.id])
                             onRemoveRequested: {

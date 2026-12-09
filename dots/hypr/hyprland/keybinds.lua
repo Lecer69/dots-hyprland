@@ -19,6 +19,7 @@ hl.bind("SUPER + P", hl.dsp.global("quickshell:proton"), { description = "Shell:
 hl.bind("SUPER + T", hl.dsp.global("quickshell:todo"), { description = "Shell: Toggle To-Do panel" })
 hl.bind("SUPER + Y", hl.dsp.global("quickshell:wellbeing"), { description = "Shell: Digital Wellbeing panel" })
 hl.bind("SUPER + O", hl.dsp.global("quickshell:notificationCenter"), { description = "Shell: Notification Center panel" })
+hl.bind("SUPER + M", hl.dsp.global("quickshell:music"), { description = "Shell: Music panel" })
 hl.bind("SUPER + CTRL + G", hl.dsp.global("quickshell:displays"), { description = "Shell: Toggle Display panel" })
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebar"), { description = "Shell: Toggle sidebar" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.global("quickshell:leftsidebar"), { description = "Shell: Toggle left sidebar" })
@@ -255,7 +256,7 @@ hl.bind("SHIFT + CTRL + S", hl.dsp.exec_cmd(yd .. "mousemove -w -x 0 -y -1"), { 
 --##! Apps
 hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal), { description = "App: Terminal" })
 hl.bind("SUPER + D", hl.dsp.exec_cmd("discord"), { description = "App: Discord" })
-hl.bind("SUPER + M", hl.dsp.exec_cmd("spotify-launcher --skip-update"), { description = "App: Spotify" })
+hl.bind("SUPER + SHIFT + M", hl.dsp.exec_cmd("spotify-launcher --skip-update"), { description = "App: Spotify" })
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager), { description = "App: File manager" })
 hl.bind("SUPER + W", hl.dsp.exec_cmd(browser), { description = "App: Browser" })
 hl.bind("SUPER + SHIFT + W", hl.dsp.exec_cmd(secondaryBrowser), { description = "App: Secondary Browser" })

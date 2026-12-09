@@ -1,4 +1,5 @@
 import QtQuick
+import Qt5Compat.GraphicalEffects
 import Quickshell
 import Quickshell.Widgets
 
@@ -25,6 +26,15 @@ ClippingRectangle {
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
+        visible: !PanelWallpaper.blur
+    }
+
+    FastBlur {
+        anchors.fill: parent
+        source: image
+        radius: PanelWallpaper.blur ? PanelWallpaper.blurRadius : 0
+        cached: true
+        visible: PanelWallpaper.blur
     }
 
     Rectangle {

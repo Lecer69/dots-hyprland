@@ -2,11 +2,13 @@ import QtQuick
 import Quickshell
 import qs.common
 
-// Cover colours; ColorQuantizer only reads local files, so the shown cover is grabbed to a cache file
+// Cover colours; a local file is read straight, a shown cover is grabbed to a cache file
 Item {
     id: root
 
     property Image source: null
+    // A local file to read straight, when there's no image to grab
+    property url file
     property bool active: false
     property color fallback: Theme.adapt("#89b4fa")
     property int _shot: 0
@@ -64,8 +66,14 @@ Item {
     }
 
     function refresh(): void {
+        if (!root.active)
+            return
+        if (root.file.toString() !== "") {
+            quantizer.source = root.file
+            return
+        }
         const image = root.source
-        if (!root.active || !image || image.status !== Image.Ready || image.width <= 0)
+        if (!image || image.status !== Image.Ready || image.width <= 0)
             return
         image.grabToImage(result => {
             const path = Quickshell.cachePath("media-cover.png")
@@ -76,6 +84,10 @@ Item {
             quantizer.source = "file://" + path + "?" + root._shot
         }, Qt.size(64, 64))
     }
+
+    // A new file, or the panel opening on one
+    onFileChanged: root.refresh()
+    onActiveChanged: if (root.active) Qt.callLater(root.refresh)
 
     ColorQuantizer {
         id: quantizer

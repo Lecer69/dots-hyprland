@@ -120,6 +120,30 @@ hl.window_rule({match = {title = ".*\\.exe"}, no_follow_mouse = true})
 -- Special window
 hl.workspace_rule({ workspace = "special:special", gaps_out = 24 })
 
+-- No Warps
+hl.on("window.urgent", function(w)
+    if w == nil or w.xwayland then return end
+    local address = w.address
+
+    -- Short delay so focus and any workspace switch finish first
+    hl.timer(function()
+        local a = hl.get_active_window()
+        if a == nil or a.address ~= address then return end
+
+        local c = hl.get_cursor_pos()
+        if c == nil then return end
+
+        local inside = c.x >= a.at.x and c.x < a.at.x + a.size.x
+                   and c.y >= a.at.y and c.y < a.at.y + a.size.y
+        if inside then return end
+
+        hl.dispatch(hl.dsp.cursor.move({
+            x = math.floor(a.at.x + a.size.x / 2),
+            y = math.floor(a.at.y + a.size.y / 2)
+        }))
+    end, { timeout = 50, type = "oneshot" })
+end)
+
 -- ######## Layer rules ########
 hl.layer_rule({ match = { namespace = "hyprpicker" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "hyprpaper" }, no_anim = true})

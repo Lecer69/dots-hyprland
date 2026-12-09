@@ -37,6 +37,7 @@ import qs.screenshot
 import qs.leftsidebar
 import qs.phone
 import qs.proton
+import qs.music
 import qs.hyprcustom
 import qs.warning
 
@@ -45,20 +46,44 @@ ShellRoot {
 
     // Kept across hot reloads, which would otherwise lock the screen again
     PersistentProperties {
+        id: bootLock
         reloadableId: "bootLock"
 
         property bool done: false
+        // Latched at the first secure lock, so unlocking doesn't hide the bar again
+        property bool covered: false
 
         onLoaded: {
             if (!done && Quickshell.env("ON_HYPRSTART") === "true") {
                 done = true
                 screenLock.lockAtBoot()
                 WorkspaceBlocks.focusStartWorkspaces()
+            } else if (done) {
+                // A reload after the first load: the boot lock already ran
+                covered = true
             }
         }
     }
 
     property ScreenLock screenLock: ScreenLock {
+    }
+
+    // Nothing shows until the boot lock actually covers the screens, so no frame of bar before it
+    readonly property bool bootLocking: Quickshell.env("ON_HYPRSTART") === "true" && !bootLock.covered
+
+    property Connections _bootCoverWatcher: Connections {
+        target: screenLock
+
+        function onSecureChanged() {
+            if (screenLock.secure)
+                bootLock.covered = true
+        }
+    }
+
+    property Timer _bootLockFallback: Timer {
+        interval: 3000
+        running: root.bootLocking
+        onTriggered: bootLock.covered = true
     }
 
     // Keeps each screen's panel wallpaper decoded, so a panel shows it from its first frame
@@ -165,6 +190,10 @@ ShellRoot {
         id: todoWindow
     }
 
+    MusicWindow {
+        id: musicWindow
+    }
+
     NotesWindow {
         id: notesWindow
     }
@@ -202,7 +231,7 @@ ShellRoot {
     }
 
     NotificationPopup {
-        visible: !screenLock.isLocked
+        visible: !screenLock.isLocked && !root.bootLocking
     }
 
     OsuBackdrop {
@@ -222,12 +251,12 @@ ShellRoot {
             property var hyprMonitor: Hyprland.monitorFor(modelData)
             property int wsId: hyprMonitor?.activeWorkspace?.id ?? -1
             property bool fullscreen: HyprlandData.hasFullscreen(wsId)
-            property bool show: !screenLock.isLocked && !fullscreen
+            property bool show: !screenLock.isLocked && !root.bootLocking && !fullscreen
 
             property var bar: Bar {
                 screen: modelData
                 // Stays mapped while locked: Hyprland puts a newly mapped top layer above a fullscreen window
-                visible: BarState.barShown
+                visible: BarState.barShown && !root.bootLocking
                 sidebarOpen: sidebarMenu.isOpen && sidebarMenu.screen === modelData
                 onSidebarRequested: sidebarMenu.toggle(modelData)
             }
@@ -277,6 +306,6 @@ ShellRoot {
     }
 
     PolkitPopup {
-        visible: !screenLock.isLocked
+        visible: !screenLock.isLocked && !root.bootLocking
     }
 }

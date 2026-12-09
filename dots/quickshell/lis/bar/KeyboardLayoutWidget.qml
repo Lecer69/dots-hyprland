@@ -28,7 +28,33 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton
-        onClicked: mouse => mouse.button === Qt.RightButton ? KeyboardLayout.previous() : KeyboardLayout.next()
-        onWheel: wheel => wheel.angleDelta.y > 0 ? KeyboardLayout.previous() : KeyboardLayout.next()
+        onClicked: mouse => {
+            if (!KeyboardLayout.multiple)
+                return;
+            if (mouse.button === Qt.RightButton)
+                KeyboardLayout.previous();
+            else
+                KeyboardLayout.next();
+        }
+        onWheel: wheel => {
+            if (wheel.angleDelta.y === 0)
+                return;
+
+            wheel.accepted = true;
+            // One switch per flick: a touchpad sends a stream of small deltas
+            if (step.running)
+                return;
+            step.restart();
+            if (wheel.angleDelta.y > 0)
+                KeyboardLayout.previous();
+            else
+                KeyboardLayout.next();
+        }
+    }
+
+    Timer {
+        id: step
+
+        interval: 140
     }
 }

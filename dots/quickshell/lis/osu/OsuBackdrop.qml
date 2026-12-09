@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Wayland
 import qs.settings.data
+import qs.tools
 
 Variants {
     id: root
@@ -10,9 +11,8 @@ Variants {
     model: Quickshell.screens
 
     property string focusedAppId: ToplevelManager.activeToplevel?.appId ?? ""
-    // neki.exe is another osu! client
-    readonly property bool osuFocused: ["osu!", "osu.exe", "neki.exe"].some(n => focusedAppId.toLowerCase().includes(n))
-    readonly property bool enabled: SettingsData.s.osu.backdropOtherMonitors && osuFocused
+    readonly property bool gameFocused: GameApps.isGame(focusedAppId)
+    readonly property bool enabled: SettingsData.s.gaming.backdropOtherMonitors && gameFocused
 
     delegate: PanelWindow {
         id: backdropWindow
@@ -45,12 +45,12 @@ Variants {
             id: dim
 
             anchors.fill: parent
-            color: SettingsData.s.osu.backdropColor
-            opacity: backdropWindow.shown ? SettingsData.s.osu.backdropOpacity : 0
+            color: SettingsData.s.gaming.backdropColor
+            opacity: backdropWindow.shown ? SettingsData.s.gaming.backdropOpacity : 0
 
             Behavior on opacity {
                 NumberAnimation {
-                    duration: SettingsData.s.osu.backdropFadeDuration
+                    duration: SettingsData.s.gaming.backdropFadeDuration
                     easing.type: Easing.InOutQuad
                 }
             }

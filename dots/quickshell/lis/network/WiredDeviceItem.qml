@@ -8,18 +8,13 @@ Item {
 
     required property var device
     property bool panelShown: false
+    // Only the connected one has details to show
+    property var details: null
 
     readonly property bool busy: device.state === ConnectionState.Connecting
         || device.state === ConnectionState.Disconnecting
 
     implicitHeight: 52
-
-    IpAddressProbe {
-        id: ip
-
-        device: root.device.name
-        active: root.panelShown && root.device.connected
-    }
 
     RowLayout {
         anchors.fill: parent
@@ -57,7 +52,7 @@ Item {
                     if (d.state === ConnectionState.Disconnecting) return "Disconnecting…"
                     if (!d.connected) return d.name + (d.hasLink ? " · Disconnected" : " · Cable unplugged")
                     const speed = d.linkSpeed >= 1000 ? (d.linkSpeed / 1000) + " Gb/s" : d.linkSpeed + " Mb/s"
-                    return [d.name, d.linkSpeed > 0 ? speed : "", ip.address].filter(s => s !== "").join(" · ")
+                    return [d.name, d.linkSpeed > 0 ? speed : "", root.details?.ip ?? ""].filter(s => s !== "").join(" · ")
                 }
             }
         }

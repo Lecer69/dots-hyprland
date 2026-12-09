@@ -23,11 +23,23 @@ Singleton {
         ?? root.code.slice(0, 2).toUpperCase()
 
     function next(): void {
-        Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"]);
+        root.switchTo(root.index + 1);
     }
 
     function previous(): void {
-        Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "prev"]);
+        root.switchTo(root.index - 1);
+    }
+
+    // By index: "next" moves each keyboard from its own layout, which drifts apart when they disagree
+    function switchTo(index: int): void {
+        const count = root.layouts.length;
+        if (count < 2)
+            return;
+
+        const target = ((index % count) + count) % count;
+        // Shown at once, the read after the switch confirms it
+        root.index = target;
+        Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", String(target)]);
     }
 
     function _read(text: string): void {
@@ -44,6 +56,18 @@ Singleton {
         }
     }
 
+    property bool _refreshQueued: false
+
+    // A read already in flight finishes first, then one more takes its place
+    function refresh(): void {
+        if (reader.running) {
+            root._refreshQueued = true;
+            return;
+        }
+        root._refreshQueued = false;
+        reader.running = true;
+    }
+
     Process {
         id: reader
 
@@ -51,6 +75,7 @@ Singleton {
         stdout: StdioCollector {
             onStreamFinished: root._read(text)
         }
+        onExited: if (root._refreshQueued) root.refresh()
     }
 
     // A switch sends one event per keyboard
@@ -58,10 +83,7 @@ Singleton {
         id: settle
 
         interval: 60
-        onTriggered: {
-            reader.running = false;
-            reader.running = true;
-        }
+        onTriggered: root.refresh()
     }
 
     Connections {

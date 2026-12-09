@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.settings.data
 
 // Warns when gamemoderun starts a game while the power profile isn't performance
 Scope {
@@ -12,7 +13,7 @@ Scope {
         id: monitor
 
         command: ["gdbus", "monitor", "--session", "--dest", "com.feralinteractive.GameMode", "--object-path", "/com/feralinteractive/GameMode"]
-        running: true
+        running: SettingsData.s.gaming.warnPowerProfile
         stdout: SplitParser {
             onRead: line => {
                 if (line.includes(".GameRegistered ("))
@@ -26,7 +27,17 @@ Scope {
         id: restart
 
         interval: 10000
+        running: !monitor.running && SettingsData.s.gaming.warnPowerProfile
         onTriggered: monitor.running = true
+    }
+
+    // Silences the warning without stopping the monitor
+    Connections {
+        target: SettingsData.s.gaming
+
+        function onWarnPowerProfileChanged(): void {
+            monitor.running = SettingsData.s.gaming.warnPowerProfile;
+        }
     }
 
     Process {

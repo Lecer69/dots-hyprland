@@ -78,14 +78,6 @@ Scope {
         },
         QtObject {
             property string section: "Devices"
-            property string label: "Phone"
-            property string icon: "../icons/phone.svg"
-            property var action: () => {
-                return phoneWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Devices"
             property string label: "Bluetooth"
             property string icon: "../icons/bluetooth.svg"
             property var action: () => {
@@ -114,14 +106,6 @@ Scope {
             property string icon: "../icons/color.svg"
             property var action: () => {
                 return gammaWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Games"
-            property string label: "Proton"
-            property string icon: "../icons/gamepad.svg"
-            property var action: () => {
-                return protonWindow.shown = true;
             }
         },
         QtObject {

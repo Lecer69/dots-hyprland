@@ -130,8 +130,12 @@ PanelWindow {
         bar.shownAppId = bar.screenToplevel?.wayland?.appId ?? bar.screenClient?.class ?? ""
     }
 
-    // Wine windows can trade focus or retitle many times a second: the first stays until a quiet second
+    // XWayland windows retitle many times a second: they wait for a quiet second, Wayland ones show at once
     function titleChanged(): void {
+        if (bar.screenClient?.xwayland !== true) {
+            bar.showTitle()
+            return
+        }
         const now = Date.now()
         // The new workspace's window can come a moment after the switch
         if (now - bar._switchAt < 200) {
@@ -319,6 +323,17 @@ PanelWindow {
                     Divider { visible: sysTray.visible }
 
                     UtilityButtons { }
+
+                    Icon {
+                        visible: VpnState.active
+                        source: "../icons/vpn.svg"
+                        width: 16
+                        height: 16
+                        sourceSize: Qt.size(16, 16)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        antialiasing: true
+                    }
 
                     Divider { visible: KeyboardLayout.multiple }
 

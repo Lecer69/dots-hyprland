@@ -155,6 +155,49 @@ PanelFrame {
             }
         }
 
+        SectionTitle {
+            Layout.fillWidth: true
+            title: "Panels"
+            topPadding: 4
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.leftMargin: 8
+            Layout.rightMargin: 8
+            spacing: 8
+
+            QuickTile {
+                Layout.fillWidth: true
+                label: "Music"
+                icon: "../icons/music.svg"
+                onClicked: {
+                    root.closeRequested();
+                    musicWindow.shown = true;
+                }
+            }
+
+            QuickTile {
+                Layout.fillWidth: true
+                label: "Phone"
+                icon: "../icons/phone.svg"
+                onClicked: {
+                    root.closeRequested();
+                    phoneWindow.shown = true;
+                }
+            }
+
+            QuickTile {
+                Layout.fillWidth: true
+                label: "Proton"
+                icon: "../icons/gamepad.svg"
+                onClicked: {
+                    root.closeRequested();
+                    protonWindow.shown = true;
+                }
+            }
+        }
+
         Rectangle {
             Layout.fillWidth: true
             implicitHeight: 1

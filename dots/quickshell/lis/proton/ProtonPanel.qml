@@ -23,7 +23,7 @@ PanelFrame {
     property bool _closeAsked: false
     property var _writes: []
     property string _pendingRun: ""
-    property string _pendingDirect: ""
+    property var _pendingDirect: null
 
     readonly property var _doneTexts: ({
         "set-launch": "Saved",
@@ -32,7 +32,9 @@ PanelFrame {
         "remove-game": "Game removed",
         "delete-prefix": "Prefix deleted",
         "delete-tool": "Version deleted",
-        "set-direct": "Saved"
+        "set-direct": "Saved",
+        "set-terminal": "Saved",
+        "set-exes": "Saved"
     })
 
     signal written(string command, bool ok)
@@ -45,6 +47,7 @@ PanelFrame {
             root.closingSteam = false
         } else {
             picker.running = false
+            runMenu.close(false)
             root.status = ""
         }
     }
@@ -84,14 +87,20 @@ PanelFrame {
     }
 
     // After the writes: Steam wouldn't read them once it's started
-    function play(game: var): void {
+    function play(game: var, exe: string, currentExe: string): void {
         games.commit()
-        if (game.direct)
-            root._pendingDirect = game.id
+        const current = currentExe || game.exe || ""
+        // Steam runs the shortcut's exe; another one is run with the same Proton, without it
+        if (game.direct || game.terminal || (exe !== "" && exe !== current))
+            root._pendingDirect = { id: game.id, exe: exe }
         else
             root._pendingRun = game.runId
         root.runPending()
         root.closeRequested()
+    }
+
+    function chooseExe(game: var, opener: Item): void {
+        runMenu.open(game, opener)
     }
 
     function runPending(): void {
@@ -99,10 +108,14 @@ PanelFrame {
             return
         if (root._pendingRun !== "")
             root.steamUrl("steam://rungameid/" + root._pendingRun)
-        if (root._pendingDirect !== "")
-            Quickshell.execDetached(["setsid", "-f", "python3", root.script, "run", root._pendingDirect])
+        if (root._pendingDirect !== null) {
+            const args = ["setsid", "-f", "python3", root.script, "run", root._pendingDirect.id]
+            if (root._pendingDirect.exe)
+                args.push(root._pendingDirect.exe)
+            Quickshell.execDetached(args)
+        }
         root._pendingRun = ""
-        root._pendingDirect = ""
+        root._pendingDirect = null
     }
 
     function closeSteam(): void {
@@ -153,7 +166,7 @@ PanelFrame {
     Process {
         id: picker
 
-        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Choose the game", "any"]
+        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Choose the executable", "any"]
 
         stdout: StdioCollector {
             id: picked
@@ -256,5 +269,12 @@ PanelFrame {
                 panel: root
             }
         }
+    }
+
+    ProtonRunMenu {
+        id: runMenu
+
+        anchors.fill: parent
+        onChosen: (game, exe) => root.play(game, exe, game.exe)
     }
 }

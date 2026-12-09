@@ -21,7 +21,7 @@ Item {
     readonly property real contentHeight: content.implicitHeight + content.anchors.margins * 2
 
     // Matched against desktop entry, name and D-Bus name
-    readonly property var musicPlayers: ["spotify", "spotube", "ncspot", "rhythmbox", "elisa", "amarok",
+    readonly property var musicPlayers: ["spotify", "lis music", "lis_music", "spotube", "ncspot", "rhythmbox", "elisa", "amarok",
         "strawberry", "clementine", "lollypop", "cider", "tidal", "youtube-music", "youtubemusic", "deezer",
         "deadbeef", "audacious", "cmus", "mpd", "quodlibet", "amberol", "tauon", "feishin", "sonixd",
         "nuclear", "harmonoid", "g4music", "gapless", "musikcube", "plexamp", "museeks", "kew"]
@@ -42,7 +42,14 @@ Item {
     // 0 → 1 on a track change
     property real pop: 1
     readonly property string trackKey: root.player ? (root.player.trackTitle + "|" + root.player.trackArtist) : ""
-    onTrackKeyChanged: if (root.shown) trackPop.restart()
+    onTrackKeyChanged: {
+        if (root.shown)
+            trackPop.restart()
+        seekBlock.scrubbing = false
+        seekBlock.seekPending = false
+        seekTimeout.stop()
+        root.currentPos = root.player ? root.player.position : 0
+    }
 
     NumberAnimation {
         id: trackPop
@@ -130,66 +137,17 @@ Item {
             onClicked: mouse => mouse.accepted = true
         }
 
-        Image {
-            id: backdropArt
-
+        CoverBackdrop {
             anchors.fill: parent
-            anchors.margins: -48
-            source: root.artUrl
-            sourceSize: Qt.size(160, 160)
-            fillMode: Image.PreserveAspectCrop
-            asynchronous: true
-            visible: false
-            layer.enabled: true
-        }
-
-        MultiEffect {
-            anchors.fill: backdropArt
-            source: backdropArt
-            blurEnabled: true
-            blur: 1
-            blurMax: 64
-            saturation: 0.2
-            brightness: -0.38
-            visible: root.fancy
-            opacity: backdropArt.status === Image.Ready ? 0.9 : 0
-
-            Behavior on opacity { NumberAnimation { duration: 500 } }
-        }
-
-        // Slower while paused
-        ShaderEffect {
-            id: flow
-
-            anchors.fill: parent
-            visible: root.fancy
-            opacity: root.playing ? 0.95 : 0.55
-            fragmentShader: "shaders/aurora.frag.qsb"
-
-            property real time: 0
-            property real energy: root.energy
-            property point resolution: Qt.point(width, height)
-            property color color1: palette.deep
-            property color color2: palette.mid
-            property color color3: palette.light
-
-            Behavior on opacity { NumberAnimation { duration: 600 } }
-
-            FrameAnimation {
-                running: root.shown && root.fancy
-                onTriggered: flow.time += frameTime * (root.playing ? 1 : 0.3)
-            }
-        }
-
-        // Darker at the bottom, so the controls read on any cover
-        Rectangle {
-            anchors.fill: parent
-            visible: root.fancy
-            gradient: Gradient {
-                GradientStop { position: 0.0; color: "#260c0c0c" }
-                GradientStop { position: 0.5; color: "#400c0c0c" }
-                GradientStop { position: 1.0; color: "#e60c0c0c" }
-            }
+            anchors.margins: card.border.width
+            radius: Math.max(0, card.radius - card.border.width)
+            active: root.fancy
+            artUrl: root.artUrl
+            playing: root.playing
+            energy: root.energy
+            deep: palette.deep
+            mid: palette.mid
+            light: palette.light
         }
 
         ColumnLayout {
@@ -435,7 +393,10 @@ Item {
 
                 property bool scrubbing: false
                 property real scrubPos: 0
-                readonly property real displayPos: scrubbing ? scrubPos : root.currentPos
+                property bool seekPending: false
+                property real pendingSeek: 0
+                readonly property real displayPos: scrubbing ? scrubPos
+                    : seekPending ? pendingSeek : root.currentPos
                 readonly property real length: root.player && root.player.lengthSupported ? root.player.length : 0
                 readonly property bool seekable: !!(root.player && root.player.canSeek && seekBlock.length > 0)
                 readonly property bool hot: seekMouse.containsMouse || seekBlock.scrubbing
@@ -473,7 +434,7 @@ Item {
                             }
 
                             Behavior on width {
-                                enabled: !seekBlock.scrubbing
+                                enabled: !seekBlock.scrubbing && !seekBlock.seekPending
                                 NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
                             }
                         }
@@ -511,6 +472,8 @@ Item {
                         }
 
                         onPressed: mouse => {
+                            seekBlock.seekPending = false
+                            seekTimeout.stop()
                             seekBlock.scrubbing = true
                             seekBlock.scrubPos = posFromX(mouse.x)
                         }
@@ -519,9 +482,18 @@ Item {
                         }
                         onReleased: {
                             if (seekBlock.scrubbing) {
+                                const target = seekBlock.scrubPos
+                                seekBlock.pendingSeek = target
+                                seekBlock.seekPending = true
                                 seekBlock.scrubbing = false
-                                if (root.player) root.player.position = seekBlock.scrubPos
+                                root.currentPos = target
+                                seekTimeout.restart()
+                                if (root.player) root.player.position = target
                             }
+                        }
+                        onCanceled: {
+                            seekBlock.scrubbing = false
+                            seekBlock.scrubPos = root.currentPos
                         }
                     }
                 }
@@ -636,7 +608,33 @@ Item {
 
     property real currentPos: root.player ? root.player.position : 0
 
-    onPlayerChanged: root.currentPos = root.player ? root.player.position : 0
+    function syncPlayerPosition(position: real): void {
+        if (seekBlock.seekPending) {
+            if (Math.abs(position - seekBlock.pendingSeek) < 1.5) {
+                seekBlock.seekPending = false
+                seekTimeout.stop()
+                root.currentPos = position
+            }
+            return
+        }
+        root.currentPos = position
+    }
+
+    onPlayerChanged: {
+        seekBlock.seekPending = false
+        seekBlock.scrubbing = false
+        seekTimeout.stop()
+        root.currentPos = root.player ? root.player.position : 0
+    }
+
+    Timer {
+        id: seekTimeout
+        interval: 5000
+        onTriggered: {
+            seekBlock.seekPending = false
+            root.currentPos = root.player ? root.player.position : 0
+        }
+    }
 
     Timer {
         interval: 500
@@ -645,7 +643,7 @@ Item {
         onTriggered: {
             if (root.player) {
                 root.player.positionChanged()
-                root.currentPos = root.player.position
+                root.syncPlayerPosition(root.player.position)
             }
         }
     }
@@ -653,7 +651,7 @@ Item {
     Connections {
         target: root.player
         function onPositionChanged() {
-            if (root.player) root.currentPos = root.player.position
+            if (root.player) root.syncPlayerPosition(root.player.position)
         }
     }
 

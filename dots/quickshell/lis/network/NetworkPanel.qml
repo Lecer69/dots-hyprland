@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell.Networking
+import Quickshell.Io
 import qs.common
 import qs.settings.components
 import qs.tools
@@ -67,13 +68,6 @@ PanelFrame {
 
     on_SortedNetworksChanged: syncNetworks()
     onWifiDevicesChanged: updateScanning()
-    onShownChanged: {
-        updateScanning()
-        if (!shown) {
-            root.expandedName = ""
-            root.passwordTarget = null
-        }
-    }
     onPasswordTargetChanged: {
         passwordInput.text = ""
         if (root.passwordTarget) passwordInput.forceActiveFocus()
@@ -83,6 +77,53 @@ PanelFrame {
     title: "Network"
     subtitle: root.statusText
     implicitHeight: headerHeight + 8 + content.implicitHeight + 24
+
+    readonly property var activeDevice: root.wiredDevices.find(d => d.connected)
+        ?? root.wifiDevices.find(d => d.connected)
+        ?? null
+
+    // What NetworkManager calls the connection, for editing its DNS
+    property string connectionName: ""
+
+    function readConnectionName(): void {
+        if (!root.activeDevice) {
+            root.connectionName = "";
+            return;
+        }
+        nameReader.command = ["nmcli", "-t", "-f", "GENERAL.CONNECTION", "device", "show", root.activeDevice.name];
+        nameReader.running = true;
+    }
+
+    onActiveDeviceChanged: readConnectionName()
+    onShownChanged: {
+        updateScanning()
+        if (!root.shown) {
+            root.expandedName = ""
+            root.passwordTarget = null
+        } else {
+            readConnectionName();
+            ipInfo.refresh();
+        }
+    }
+
+    IpDetails {
+        id: ipInfo
+
+        device: root.activeDevice?.name ?? ""
+        active: root.shown
+        detailed: root.shown
+    }
+
+    Process {
+        id: nameReader
+
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const line = text.split("\n").find(l => l.startsWith("GENERAL.CONNECTION:"));
+                root.connectionName = line ? line.substring(line.indexOf(":") + 1).trim() : "";
+            }
+        }
+    }
 
     ColumnLayout {
         id: content
@@ -134,8 +175,15 @@ PanelFrame {
                     Layout.fillWidth: true
                     device: modelData
                     panelShown: root.shown
+                    details: root.activeDevice === modelData ? ipInfo : null
                 }
             }
+        }
+
+        NetworkDetails {
+            Layout.fillWidth: true
+            details: root.activeDevice && root.activeDevice.type === DeviceType.Wired ? ipInfo : null
+            connection: root.connectionName
         }
 
         ColumnLayout {

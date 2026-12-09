@@ -311,7 +311,7 @@ hl.config({
         zoom_disable_aa = true,
         no_hardware_cursors = 0,
         hotspot_padding = 1,
-        warp_on_monitor_change = 2,
+        warp_on_monitor_change = 0,
         no_warps = true
     },
 
@@ -326,9 +326,4 @@ hl.config({
     xwayland = {
         force_zero_scaling = true
     }
-})
-
-hl.device({
-    name = "opentabletdriver-virtual-artist",
-    output = "HDMI-A-1" -- Your main monitor for tablet driver
 })

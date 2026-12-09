@@ -7,7 +7,9 @@
 #   proton-games.py remove-game <id>              non-Steam only; the game's own files stay
 #   proton-games.py delete-prefix <id>
 #   proton-games.py set-direct <id> <0|1>        non-Steam only: Play runs it without Steam
-#   proton-games.py run <id>                      runs a non-Steam game with its Proton, or natively
+#   proton-games.py set-exes <id> <json>         non-Steam only: { "paths": [...], "active": "..." }
+#   proton-games.py set-terminal <id> <0|1>      non-Steam only: Play opens a terminal for the logs
+#   proton-games.py run <id> [exe]                runs a non-Steam game with its Proton, or natively
 #   proton-games.py list-tools                    prints JSON: { installed, available }
 #   proton-games.py releases                      prints JSON: { releases, error }
 #   proton-games.py install <source> [old tool]   the old tool's games move over, then it's deleted
@@ -69,6 +71,17 @@ PROXY_VARS = ("https_proxy", "HTTPS_PROXY", "all_proxy", "ALL_PROXY", "http_prox
 PROXY_PORTS = ("http://127.0.0.1:10808", "http://127.0.0.1:7890", "http://127.0.0.1:2080", "socks5h://127.0.0.1:1080")
 DIRECT_FILE = os.path.expanduser("~/.config/lis/proton.json")
 WINDOWS_EXE = re.compile(r"\.(exe|bat|msi|lnk)$", re.IGNORECASE)
+# The terminal's own arguments, then sh -c; the first one found is used
+TERMINALS = (
+    ("kitty", ["-1"]),
+    ("foot", []),
+    ("alacritty", ["-e"]),
+    ("wezterm", ["start", "--"]),
+    ("konsole", ["-e"]),
+    ("kgx", ["--"]),
+    ("gnome-terminal", ["--"]),
+    ("xterm", ["-e"]),
+)
 # Roughly how much bigger a tool gets when unpacked
 UNPACKED_RATIO = 4
 
@@ -398,16 +411,47 @@ def steam_roots():
     return roots
 
 
-def direct_ids():
+def load_settings():
     try:
         with open(DIRECT_FILE) as file:
-            return set(json.load(file).get("direct", []))
-    except (OSError, ValueError, AttributeError):
-        return set()
+            settings = json.load(file)
+        return settings if isinstance(settings, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def save_settings(settings):
+    os.makedirs(os.path.dirname(DIRECT_FILE), exist_ok=True)
+    temp = DIRECT_FILE + ".lis-temp"
+    with open(temp, "w") as file:
+        json.dump(settings, file, indent=2)
+    os.replace(temp, DIRECT_FILE)
+
+
+def id_set(settings, key):
+    ids = settings.get(key, [])
+    return set(ids) if isinstance(ids, list) else set()
+
+
+def resolve_exe(path, game):
+    path = os.path.expanduser(path.strip())
+    if os.path.isabs(path) or shutil.which(path):
+        return path
+    base = game["start"] if os.path.isdir(game["start"]) else game["install"] or os.path.dirname(game["exe"])
+    return os.path.normpath(os.path.join(base or os.getcwd(), path))
+
+
+def exe_exists(path):
+    return os.path.isfile(path) or shutil.which(path) is not None
 
 
 def list_games():
-    direct = direct_ids()
+    settings = load_settings()
+    direct = id_set(settings, "direct")
+    terminal = id_set(settings, "terminal")
+    saved_exes = settings.get("exes", {})
+    if not isinstance(saved_exes, dict):
+        saved_exes = {}
     games = {}
     tools = {"": "Default"}
     for root in steam_roots():
@@ -428,6 +472,26 @@ def list_games():
             game["proton"] = proton_version(game["prefix"])
             game["root"] = root
             game["direct"] = not game["steam"] and game["id"] in direct
+            game["terminal"] = not game["steam"] and game["id"] in terminal
+            if game["steam"]:
+                game["exes"] = []
+                game["activeExe"] = ""
+                game["shortcutExe"] = ""
+                game["exe"] = ""
+            else:
+                entry = saved_exes.get(game["id"])
+                paths = [path for path in entry.get("paths", []) if isinstance(path, str) and path] \
+                    if isinstance(entry, dict) else []
+                active = entry.get("active", "") if isinstance(entry, dict) else ""
+                # The shortcut's exe is the first one unless the list already has it
+                if game["exe"] and game["exe"] not in paths:
+                    paths.insert(0, game["exe"])
+                if active not in paths:
+                    active = paths[0] if paths else ""
+                game["exes"] = [{"path": path, "exists": exe_exists(path)} for path in paths]
+                game["activeExe"] = active
+                game["shortcutExe"] = resolve_exe(game["exe"], game) if game["exe"] else ""
+                game["runnable"] = any(exe["exists"] for exe in game["exes"])
             games[game["id"] or game["name"]] = game
         for name, label, _ in official_tools(root):
             tools.setdefault(name, label)
@@ -484,6 +548,23 @@ def set_launch(game, options):
     save(path, new)
 
 
+# What Steam launches when the shortcut is run from Steam itself
+def set_shortcut_exe(game, exe):
+    path = os.path.join(config_dir(game["root"]), "shortcuts.vdf")
+    data, entries = read_shortcuts(path)
+    entry = next(entry for entry in entries.values() if str(entry.get("appid")) == game["id"])
+    encoded = ('"%s"' % exe).encode("utf-8")
+    if "exe" in entry.spans:
+        start, end = entry.spans["exe"]
+        new = data[:start] + encoded + data[end:]
+    else:
+        new = data[:entry.end] + b"\x01Exe\0" + encoded + b"\0" + data[entry.end:]
+    found = next(e for e in read_binary_vdf(new).get("shortcuts", {}).values() if str(e.get("appid")) == game["id"])
+    if found.get("exe", "").strip('"') != exe:
+        raise ValueError("the change didn't read back")
+    save(path, new)
+
+
 def set_tool(game, tool):
     path = os.path.join(game["root"], "config/config.vdf")
     keys = ("InstallConfigStore", *STEAM_KEYS, "CompatToolMapping", game["id"])
@@ -513,6 +594,48 @@ def find_game(app_id):
     if game is None:
         raise Refused("Game not found")
     return game
+
+
+def set_exes(app_id, payload):
+    game = find_game(app_id)
+    if game["steam"]:
+        raise Refused("Steam manages its own games")
+    try:
+        data = json.loads(payload)
+    except ValueError:
+        raise Refused("Unreadable list")
+    if not isinstance(data, dict):
+        raise Refused("Unreadable list")
+    raw = []
+    for path in data.get("paths", []):
+        if not isinstance(path, str):
+            raise Refused("Unreadable list")
+        path = path.strip()
+        if path and path not in raw:
+            raw.append(path)
+    paths = []
+    for path in raw:
+        path = resolve_exe(path, game)
+        if path not in paths:
+            paths.append(path)
+    if not paths:
+        raise Refused("Keep at least one executable")
+    active = data.get("active", "")
+    if isinstance(active, str) and active.strip() in raw:
+        active = resolve_exe(active, game)
+    if active not in paths:
+        active = paths[0]
+
+    settings = load_settings()
+    exes = settings.get("exes")
+    if not isinstance(exes, dict):
+        exes = {}
+        settings["exes"] = exes
+    exes[app_id] = {"paths": paths, "active": active}
+    save_settings(settings)
+    # Steam reads the shortcut's exe once, at startup
+    if active != (game.get("shortcutExe") or game["exe"]) and not steam_running():
+        set_shortcut_exe(game, active)
 
 
 def shortcut_bytes(index, app_id, name, exe, start, options):
@@ -590,6 +713,17 @@ def remove_game(app_id):
         raise ValueError("the change didn't read back")
     save(path, new)
     set_tool(game, "")
+    settings = load_settings()
+    exes = settings.get("exes")
+    if isinstance(exes, dict):
+        exes.pop(app_id, None)
+    direct = id_set(settings, "direct")
+    direct.discard(app_id)
+    settings["direct"] = sorted(direct)
+    terminal = id_set(settings, "terminal")
+    terminal.discard(app_id)
+    settings["terminal"] = sorted(terminal)
+    save_settings(settings)
 
 
 def delete_prefix(app_id):
@@ -604,16 +738,27 @@ def delete_prefix(app_id):
 def set_direct(app_id, on):
     if find_game(app_id)["steam"]:
         raise Refused("Steam runs its own games")
-    ids = direct_ids()
+    settings = load_settings()
+    ids = id_set(settings, "direct")
     if on == "1":
         ids.add(app_id)
     else:
         ids.discard(app_id)
-    os.makedirs(os.path.dirname(DIRECT_FILE), exist_ok=True)
-    temp = DIRECT_FILE + ".lis-temp"
-    with open(temp, "w") as file:
-        json.dump({"direct": sorted(ids)}, file, indent=2)
-    os.replace(temp, DIRECT_FILE)
+    settings["direct"] = sorted(ids)
+    save_settings(settings)
+
+
+def set_terminal(app_id, on):
+    if find_game(app_id)["steam"]:
+        raise Refused("Steam runs its own games")
+    settings = load_settings()
+    ids = id_set(settings, "terminal")
+    if on == "1":
+        ids.add(app_id)
+    else:
+        ids.discard(app_id)
+    settings["terminal"] = sorted(ids)
+    save_settings(settings)
 
 
 def tool_path(root, name):
@@ -631,13 +776,23 @@ def tool_path(root, name):
     return ""
 
 
+# Keeps the window open after the game quits, so its last lines can be read
+def terminal_argv(line):
+    held = line + '; status=$?; echo; echo "[Exited with $status. Press Enter to close.]"; read -r _'
+    for name, args in TERMINALS:
+        path = shutil.which(name)
+        if path:
+            return [path] + args + ["sh", "-c", held]
+    raise Refused("No terminal found")
+
+
 # What Steam would run: the game's Proton, else the default one for a Windows exe, else the exe itself
-def run_game(app_id):
+def run_game(app_id, exe=""):
     game = find_game(app_id)
     if game["steam"]:
         raise Refused("Steam runs its own games")
-    exe = game["exe"]
-    if not (os.path.isfile(exe) or shutil.which(exe)):
+    exe = resolve_exe(exe or game.get("activeExe") or game["exe"], game)
+    if not exe_exists(exe):
         raise Refused("%s isn't there anymore" % exe)
     root = game["root"]
     env = dict(os.environ, SteamAppId=app_id, SteamGameId=app_id)
@@ -659,12 +814,15 @@ def run_game(app_id):
     options = game["launch"].strip()
     line = options.replace("%command%", quoted) if "%command%" in options else (quoted + " " + options).strip()
     os.chdir(game["start"] if os.path.isdir(game["start"]) else game["install"] or os.path.dirname(exe) or "/")
+    if game.get("terminal"):
+        argv = terminal_argv(line)
+        os.execvpe(argv[0], argv, env)
     os.execvpe("sh", ["sh", "-c", line], env)
 
 
-def run_or_notify(app_id):
+def run_or_notify(app_id, exe=""):
     try:
-        run_game(app_id)
+        run_game(app_id, exe)
     except (Refused, OSError) as error:
         subprocess.run(["notify-send", "-a", "Proton", "Couldn't start the game", str(error)])
         raise
@@ -940,7 +1098,9 @@ COMMANDS = {
     "delete-prefix": (delete_prefix, (1,), True),
     "delete-tool": (delete_tool, (1,), True),
     "set-direct": (set_direct, (2,), False),
-    "run": (run_or_notify, (1,), False),
+    "set-terminal": (set_terminal, (2,), False),
+    "set-exes": (set_exes, (2,), True),
+    "run": (run_or_notify, (1, 2), False),
     "list-tools": (lambda: print(json.dumps(list_tools())), (0,), False),
     "releases": (lambda: print(json.dumps(list_releases())), (0,), False),
     "install": (install, (1, 2), False),

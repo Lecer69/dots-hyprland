@@ -5,6 +5,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Wayland
 import qs.settings.data
 import qs.common
+import qs.tools
 
 PanelWindow {
     id: root
@@ -63,9 +64,9 @@ PanelWindow {
             if (mode === "center") return
             if (NotificationState.dnd && notif.urgency !== NotificationUrgency.Critical) return
 
-            if (SettingsData.s.osu.disableNotifications) {
+            if (SettingsData.s.gaming.disableNotifications) {
                 const focusedAppId = ToplevelManager.activeToplevel?.appId ?? ""
-                if (["osu!", "osu.exe", "neki.exe"].some(n => focusedAppId.toLowerCase().includes(n))) return
+                if (GameApps.isGame(focusedAppId)) return
             }
 
             if (notifModel.count === 0) {
@@ -123,11 +124,26 @@ PanelWindow {
                 notification: model.notif
                 onDismissed: {
                     if (root.replyCard === card) root.replyCard = null
-                    if (index >= 0) notifModel.remove(index)
+                    if (index < 0) return
+                    if (notifModel.count > 1) {
+                        notifModel.remove(index)
+                    } else {
+                        card.leaving = true
+                        leaveTimer.restart()
+                    }
                 }
                 onReplyingChanged: {
                     if (card.replying) root.replyCard = card
                     else if (root.replyCard === card) root.replyCard = null
+                }
+
+                Timer {
+                    id: leaveTimer
+                    interval: 180
+                    onTriggered: {
+                        if (index >= 0 && index < notifModel.count)
+                            notifModel.remove(index)
+                    }
                 }
             }
         }
