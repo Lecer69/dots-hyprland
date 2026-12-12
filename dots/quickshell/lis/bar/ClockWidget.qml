@@ -24,7 +24,7 @@ Item {
         repeat: true
         triggeredOnStart: true
         onTriggered: {
-            const now = new Date()
+            const now = new Date(Date.now() + (SettingsData.s.general.clockOffset ?? 0) * 60000)
 
             let h = now.getHours()
             const m = now.getMinutes().toString().padStart(2, "0")

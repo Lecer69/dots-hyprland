@@ -30,6 +30,7 @@ PanelWindow {
     color: "transparent"
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
+    WlrLayershell.namespace: "quickshell:popup"
     visible: showing
 
     Rectangle {
@@ -37,14 +38,22 @@ PanelWindow {
 
         anchors.centerIn: parent
         width: Math.max(95, label.implicitWidth + 58)
-        height: 32
-        radius: 16
-        color: Theme.panel
-        border.color: Theme.border
-        border.width: 1
+        height: 28
+        radius: 14
+        color: Theme.light ? SettingsData.s.bar.pillColorLight : SettingsData.s.bar.pillColor
         opacity: root.showing ? 1.0 : 0.0
 
         Behavior on opacity { NumberAnimation { duration: 150 } }
+
+        // Over the fill, not as the border, so a see-through border doesn't show the desktop
+        Rectangle {
+            anchors.fill: parent
+            radius: parent.radius
+            color: "transparent"
+            border.width: SettingsData.s.bar.pillBorderWidth
+            border.color: Theme.light ? SettingsData.s.bar.pillBorderColorLight : SettingsData.s.bar.pillBorderColor
+            visible: border.width > 0
+        }
 
         Icon {
             anchors.left: parent.left

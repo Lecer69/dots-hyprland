@@ -45,6 +45,14 @@ Scope {
             }
         },
         QtObject {
+            property string section: "Organize"
+            property string label: "Reminders"
+            property string icon: "../icons/calendar.svg"
+            property var action: () => {
+                return reminderWindow.shown = true;
+            }
+        },
+        QtObject {
             property string section: "Activity"
             property string label: "Notification Center"
             property string icon: "../icons/notification.svg"

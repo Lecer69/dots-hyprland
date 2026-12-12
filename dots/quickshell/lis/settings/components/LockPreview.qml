@@ -69,6 +69,8 @@ ClippingRectangle {
             precision: SystemClock.Minutes
         }
 
+        readonly property date shownDate: new Date(clock.date.getTime() + (SettingsData.s.general.clockOffset ?? 0) * 60000)
+
         Column {
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
@@ -77,7 +79,7 @@ ClippingRectangle {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatTime(clock.date, "hh:mm")
+                text: Qt.formatTime(stage.shownDate, "hh:mm")
                 color: "#cdd6f4"
                 opacity: 0.92
                 font.pixelSize: 108
@@ -87,7 +89,7 @@ ClippingRectangle {
 
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: Qt.formatDate(clock.date, "dddd, MMMM d").toUpperCase()
+                text: Qt.formatDate(stage.shownDate, "dddd, MMMM d").toUpperCase()
                 color: "#b8c0e1"
                 opacity: 0.75
                 font.pixelSize: 20

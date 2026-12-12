@@ -262,6 +262,8 @@ ColumnLayout {
                     SettingRow {
                         label: game.modelData.name
                         description: root.details(game.modelData, game.exes, game.terminal)
+                        icon: game.modelData.icon ?? ""
+                        iconFallback: true
 
                         Row {
                             spacing: 6
@@ -340,6 +342,7 @@ ColumnLayout {
                         }
 
                         sourceComponent: ProtonGameEditor {
+                            gameName: game.modelData.name
                             launch: game.launch
                             tool: game.tool
                             tools: root.tools
@@ -350,6 +353,7 @@ ColumnLayout {
                             hasPrefix: game.modelData.prefix !== ""
                             exes: game.exes
                             activeExe: game.activeExe
+                            onNameEdited: name => root.panel.write(["set-name", game.modelData.id, name])
                             onLaunchEdited: options => {
                                 game.launch = options
                                 root.panel.write(["set-launch", game.modelData.id, options])

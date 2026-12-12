@@ -4,6 +4,7 @@ import QtQuick.Controls
 import Quickshell
 import Quickshell.Io
 import qs.settings.components
+import qs.settings.data
 import qs.common
 
 ScrollView {
@@ -151,6 +152,15 @@ ScrollView {
         ValueRow {
             label: "Time"
             value: Qt.formatDateTime(root.now, "ddd dd MMM yyyy · hh:mm AP")
+        }
+        SettingRow {
+            label: "Clock Offset"
+            description: "Minutes added to displayed clocks; system time is unchanged"
+            IntSlider {
+                from: -720; to: 840; stepSize: 15; suffix: " min"
+                value: SettingsData.s.general.clockOffset
+                onChanged: v => SettingsData.s.general.clockOffset = v
+            }
         }
         ValueRow { label: "Time Zone"; value: root.info.tz ?? "" }
         SettingRow {

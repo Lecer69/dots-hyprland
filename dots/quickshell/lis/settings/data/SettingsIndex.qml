@@ -8,7 +8,7 @@ Singleton {
     id: root
 
     // Pager order; the bottom pages follow the top ones
-    readonly property var topPages: ["System", "General", "Time & Date", "Notifications", "Bar", "Lock", "Idle", "Devices", "Phone Sync", "Gaming", "Music"]
+    readonly property var topPages: ["System", "General", "Time & Date", "Notifications", "Bar", "Dock", "Lock", "Idle", "Devices", "Phone Sync", "Gaming", "Music"]
     readonly property var bottomPages: ["Storage", "Dots Updater"]
     readonly property var pages: root.topPages.concat(root.bottomPages)
 

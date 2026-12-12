@@ -27,7 +27,27 @@ PanelWindow {
 
     implicitHeight: 36
     implicitWidth: 36
-    exclusiveZone: 29
+
+    readonly property bool autoHide: SettingsData.s.bar.hoverToReveal
+    readonly property bool fullscreen: HyprlandData.hasFullscreen(bar.monitor?.activeWorkspace?.id ?? -1)
+    readonly property bool canReveal: !bar.autoHide || !bar.fullscreen || SettingsData.s.bar.revealInFullscreen
+    property bool hoverRevealed: false
+    readonly property bool revealed: !bar.autoHide || bar.hoverRevealed
+
+    exclusiveZone: bar.autoHide ? 0 : 29
+    // Only the edge strip takes input while hidden
+    mask: Region { item: hoverArea }
+    onFullscreenChanged: if (bar.fullscreen && !SettingsData.s.bar.revealInFullscreen) bar.hoverRevealed = false
+    onAutoHideChanged: if (bar.autoHide) bar.hoverRevealed = false
+
+    Connections {
+        target: SettingsData.s.bar
+
+        function onRevealInFullscreenChanged() {
+            if (bar.fullscreen && !SettingsData.s.bar.revealInFullscreen)
+                bar.hoverRevealed = false
+        }
+    }
 
     property int pageSize: SettingsData.s.bar.workspaceNumbersPerMonitor[bar.screen?.name] ?? SettingsData.s.bar.workspaceNumbers
     property var monitor: Hyprland.monitorFor(bar.screen)
@@ -169,233 +189,272 @@ PanelWindow {
     property bool sidebarOpen: false
     signal sidebarRequested()
 
-    Item {
-        anchors.fill: parent
-        anchors.leftMargin: 8
-        anchors.rightMargin: 8
+    MouseArea {
+        id: hoverArea
 
-        BarPill {
-            horizontalPadding: 8
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: bar.position === "top" ? parent.top : undefined
+        anchors.bottom: bar.position === "bottom" ? parent.bottom : undefined
+        // No edge to reach while a fullscreen window is up and reveal is off
+        height: bar.revealed ? bar.height : (bar.canReveal ? (SettingsData.s.bar.hoverRegion ?? 4) : 0)
+        hoverEnabled: true
+        acceptedButtons: Qt.NoButton
 
-            x: 0
-            y: (parent.height - height) / 2
+        Behavior on height { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-            Grid {
-                rows: 1
-                columns: 0
-                horizontalItemAlignment: Qt.AlignLeft
-                verticalItemAlignment: Qt.AlignVCenter
-                spacing: 10
+        onEntered: {
+            hideTimer.stop()
+            if (bar.autoHide && bar.canReveal)
+                bar.hoverRevealed = true
+        }
+        onExited: if (bar.autoHide) hideTimer.restart()
 
-                Icon {
-                    visible: !bar.compact
-                    source: "../icons/arch-symbolic.svg"
-                    width: 16
-                    height: 16
-                    sourceSize: Qt.size(16, 16)
-                    fillMode: Image.PreserveAspectFit
-                }
-
-                CpuPercentage   { visible: bar.compact }
-                Divider         { visible: bar.compact }
-                MemoryPercentage { visible: bar.compact }
-
-                Row {
-                    visible: !bar.compact
-
-                    Item {
-                        id: maximizedMark
-
-                        readonly property bool shown: bar.activeMaximized
-
-                        // The icon and the gap after it
-                        width: shown ? 20 : 0
-                        height: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-                        Icon {
-                            anchors.verticalCenter: parent.verticalCenter
-                            width: 14
-                            height: 14
-                            source: "../icons/maximized.svg"
-                            sourceSize: Qt.size(14, 14)
-                            opacity: maximizedMark.shown ? 0.85 : 0
-                            scale: maximizedMark.shown ? 1 : 0.4
-                            Behavior on opacity { NumberAnimation { duration: 160 } }
-                            Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
-                        }
-                    }
-
-                    Text {
-                        id: windowTitle
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: Math.min(implicitWidth, 400)
-                        elide: Text.ElideRight
-                        text: bar.shownTitle
-                        font.pixelSize: 14
-                        font.weight: Font.Medium
-                        color: Theme.adapt("#bdbdbd")
-                    }
-                }
-
-                Text {
-                    id: windowAppId
-                    visible: !bar.compact
-                    elide: Text.ElideRight
-                    text: bar.shownAppId
-                    font.pixelSize: 11
-                    color: Theme.adapt("#909090")
-                }
-            }
+        Timer {
+            id: hideTimer
+            interval: 300
+            onTriggered: bar.hoverRevealed = false
         }
 
-        BarPill {
-            x: (parent.width - width) / 2
-            y: (parent.height - height) / 2
+        Item {
+            id: barContent
 
-            Grid {
-                rows: 1
-                columns: 0
-                horizontalItemAlignment: Qt.AlignLeft
-                verticalItemAlignment: Qt.AlignVCenter
-                spacing: 4
+            width: bar.width
+            height: bar.height
+            clip: true
+            y: bar.revealed ? 0 : (bar.position === "top" ? -bar.height : bar.height)
 
-                Repeater {
-                    // Keeps the pills, so they fade between states
-                    model: ScriptModel {
-                        values: bar.workspaceModel
-                    }
+            Behavior on y { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
 
-                    WorkspacePill {
-                        wsIndex: modelData
-                        focused: bar.monitor?.activeWorkspace?.id === modelData
-                        occupied: {
-                            const ws = Hyprland.workspaces.values.find(w => w.id === modelData)
-                            return ws !== undefined && ws !== null
-                        }
-                    }
-                }
-            }
-        }
+            Item {
+                anchors.fill: parent
+                anchors.leftMargin: 8
+                anchors.rightMargin: 8
 
-        BarPill {
-            horizontalPadding: 7
+                BarPill {
+                    horizontalPadding: 8
 
-            x: parent.width - width
-            y: (parent.height - height) / 2
+                    x: 0
+                    y: (parent.height - height) / 2
 
-            Row {
-                Grid {
-                    anchors.verticalCenter: parent.verticalCenter
-                    rows: 1
-                    columns: 0
-                    horizontalItemAlignment: Qt.AlignLeft
-                    verticalItemAlignment: Qt.AlignVCenter
-                    spacing: 10
-
-                    // Only with a laptop battery
-                    BatteryWidget {
-                        id: batteryWidget
-                        visible: !bar.compact && available
-                    }
-
-                    Divider {
-                        visible: batteryWidget.visible && mediaWidget.visible
-                    }
-
-                    MediaWidget {
-                        id: mediaWidget
-                        visible: !bar.compact && hasMedia
-                        screen: bar.screen
-                    }
-
-                    Divider {
-                        visible: sysTray.visible && (batteryWidget.visible || mediaWidget.visible)
-                    }
-
-                    SysTrayWidget {
-                        id: sysTray
-                        visible: count > 0
-                        screen: bar.screen
-                    }
-
-                    Divider { visible: sysTray.visible }
-
-                    UtilityButtons { }
-
-                    Icon {
-                        visible: VpnState.active
-                        source: "../icons/vpn.svg"
-                        width: 16
-                        height: 16
-                        sourceSize: Qt.size(16, 16)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        antialiasing: true
-                    }
-
-                    Divider { visible: KeyboardLayout.multiple }
-
-                    KeyboardLayoutWidget {
-                        visible: KeyboardLayout.multiple
-                    }
-
-                    Divider { visible: SettingsData.s.bar.showClockAndDate }
-
-                    ClockWidget {
-                        visible: SettingsData.s.bar.showClockAndDate
-                    }
-
-                    Divider {
-                        visible: !bar.compact && (SettingsData.s.bar.showBluetooth || SettingsData.s.bar.showNetwork)
-                    }
-
-                    BluetoothWidget {
-                        visible: !bar.compact && SettingsData.s.bar.showBluetooth
-                    }
-
-                    WifiWidget {
-                        visible: !bar.compact && SettingsData.s.bar.showNetwork
-                    }
-                }
-
-                Item {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: settingsButton.width
-                    height: settingsButton.height
-
-                    Row {
-                        id: settingsButton
-
-                        leftPadding: 10
-                        spacing: 8
-
-                        Divider {
-                            anchors.verticalCenter: parent.verticalCenter
-                        }
+                    Grid {
+                        rows: 1
+                        columns: 0
+                        horizontalItemAlignment: Qt.AlignLeft
+                        verticalItemAlignment: Qt.AlignVCenter
+                        spacing: 10
 
                         Icon {
-                            id: settingsIcon
-
+                            visible: !bar.compact
+                            source: "../icons/arch-symbolic.svg"
                             width: 16
                             height: 16
-                            source: "../icons/settings.svg"
-                            sourceSize: Qt.size(32, 32)
+                            sourceSize: Qt.size(16, 16)
                             fillMode: Image.PreserveAspectFit
-                            smooth: true
-                            mipmap: true
-                            opacity: settingsArea.containsMouse || bar.sidebarOpen ? 1 : 0.75
+                        }
+
+                        CpuPercentage   { visible: bar.compact }
+                        Divider         { visible: bar.compact }
+                        MemoryPercentage { visible: bar.compact }
+
+                        Row {
+                            visible: !bar.compact
+
+                            Item {
+                                id: maximizedMark
+
+                                readonly property bool shown: bar.activeMaximized
+
+                                // The icon and the gap after it
+                                width: shown ? 20 : 0
+                                height: 14
+                                anchors.verticalCenter: parent.verticalCenter
+                                Behavior on width { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                                Icon {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    width: 14
+                                    height: 14
+                                    source: "../icons/maximized.svg"
+                                    sourceSize: Qt.size(14, 14)
+                                    opacity: maximizedMark.shown ? 0.85 : 0
+                                    scale: maximizedMark.shown ? 1 : 0.4
+                                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                                    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
+                                }
+                            }
+
+                            Text {
+                                id: windowTitle
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, 400)
+                                elide: Text.ElideRight
+                                text: bar.shownTitle
+                                font.pixelSize: 14
+                                font.weight: Font.Medium
+                                color: Theme.adapt("#bdbdbd")
+                            }
+                        }
+
+                        Text {
+                            id: windowAppId
+                            visible: !bar.compact
+                            elide: Text.ElideRight
+                            text: bar.shownAppId
+                            font.pixelSize: 11
+                            color: Theme.adapt("#909090")
                         }
                     }
+                }
 
-                    MouseArea {
-                        id: settingsArea
+                BarPill {
+                    x: (parent.width - width) / 2
+                    y: (parent.height - height) / 2
 
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: bar.sidebarRequested()
+                    Grid {
+                        rows: 1
+                        columns: 0
+                        horizontalItemAlignment: Qt.AlignLeft
+                        verticalItemAlignment: Qt.AlignVCenter
+                        spacing: 4
+
+                        Repeater {
+                            // Keeps the pills, so they fade between states
+                            model: ScriptModel {
+                                values: bar.workspaceModel
+                            }
+
+                            WorkspacePill {
+                                wsIndex: modelData
+                                focused: bar.monitor?.activeWorkspace?.id === modelData
+                                occupied: {
+                                    const ws = Hyprland.workspaces.values.find(w => w.id === modelData)
+                                    return ws !== undefined && ws !== null
+                                }
+                            }
+                        }
+                    }
+                }
+
+                BarPill {
+                    horizontalPadding: 7
+
+                    x: parent.width - width
+                    y: (parent.height - height) / 2
+
+                    Row {
+                        Grid {
+                            anchors.verticalCenter: parent.verticalCenter
+                            rows: 1
+                            columns: 0
+                            horizontalItemAlignment: Qt.AlignLeft
+                            verticalItemAlignment: Qt.AlignVCenter
+                            spacing: 10
+
+                            // Only with a laptop battery
+                            BatteryWidget {
+                                id: batteryWidget
+                                visible: !bar.compact && available
+                            }
+
+                            Divider {
+                                visible: batteryWidget.visible && mediaWidget.visible
+                            }
+
+                            MediaWidget {
+                                id: mediaWidget
+                                visible: !bar.compact && hasMedia
+                                screen: bar.screen
+                            }
+
+                            Divider {
+                                visible: sysTray.visible && (batteryWidget.visible || mediaWidget.visible)
+                            }
+
+                            SysTrayWidget {
+                                id: sysTray
+                                visible: count > 0
+                                screen: bar.screen
+                            }
+
+                            Divider { visible: sysTray.visible }
+
+                            UtilityButtons { }
+
+                            Icon {
+                                visible: SettingsData.s.bar.showVpnProxy && VpnState.active
+                                source: "../icons/vpn.svg"
+                                width: 16
+                                height: 16
+                                sourceSize: Qt.size(16, 16)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                antialiasing: true
+                            }
+
+                            Divider { visible: KeyboardLayout.multiple }
+
+                            KeyboardLayoutWidget {
+                                visible: KeyboardLayout.multiple
+                            }
+
+                            Divider { visible: SettingsData.s.bar.showClockAndDate }
+
+                            ClockWidget {
+                                visible: SettingsData.s.bar.showClockAndDate
+                            }
+
+                            Divider {
+                                visible: !bar.compact && (SettingsData.s.bar.showBluetooth || SettingsData.s.bar.showNetwork)
+                            }
+
+                            BluetoothWidget {
+                                visible: !bar.compact && SettingsData.s.bar.showBluetooth
+                            }
+
+                            WifiWidget {
+                                visible: !bar.compact && SettingsData.s.bar.showNetwork
+                            }
+                        }
+
+                        Item {
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: settingsButton.width
+                            height: settingsButton.height
+
+                            Row {
+                                id: settingsButton
+
+                                leftPadding: 10
+                                spacing: 8
+
+                                Divider {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                }
+
+                                Icon {
+                                    id: settingsIcon
+
+                                    width: 16
+                                    height: 16
+                                    source: "../icons/settings.svg"
+                                    sourceSize: Qt.size(32, 32)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    mipmap: true
+                                    opacity: settingsArea.containsMouse || bar.sidebarOpen ? 1 : 0.75
+                                }
+                            }
+
+                            MouseArea {
+                                id: settingsArea
+
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: bar.sidebarRequested()
+                            }
+                        }
                     }
                 }
             }

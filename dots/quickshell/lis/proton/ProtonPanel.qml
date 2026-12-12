@@ -34,6 +34,7 @@ PanelFrame {
         "delete-tool": "Version deleted",
         "set-direct": "Saved",
         "set-terminal": "Saved",
+        "set-name": "Saved",
         "set-exes": "Saved"
     })
 

@@ -12,6 +12,10 @@ FocusScope {
     default property alias content: controlSlot.data
     property string label: ""
     property string description: ""
+    // A small picture before the label, empty for none
+    property string icon: ""
+    // Shows a question mark where the picture would be when it's missing
+    property bool iconFallback: false
     // False hides it and leaves it out of the search
     property bool available: true
 
@@ -28,6 +32,31 @@ FocusScope {
     RowLayout {
         anchors { fill: parent; leftMargin: 16; rightMargin: 16 }
         spacing: 16
+
+        Item {
+            visible: root.icon !== "" || root.iconFallback
+            Layout.preferredWidth: 28
+            Layout.preferredHeight: 28
+            Layout.alignment: Qt.AlignVCenter
+
+            Image {
+                anchors.fill: parent
+                visible: root.icon !== ""
+                source: root.icon
+                sourceSize { width: 64; height: 64 }
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                asynchronous: true
+            }
+
+            Text {
+                anchors.centerIn: parent
+                visible: root.icon === ""
+                text: "?"
+                color: Theme.textDim
+                font.pixelSize: 16
+            }
+        }
 
         ColumnLayout {
             spacing: 2

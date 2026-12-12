@@ -63,11 +63,13 @@ Singleton {
                 // Writes notification text to ~/.local/state/lis
                 property bool keepNotificationHistory: false
                 // An image behind every panel; "" follows each screen's wallpaper
-                property bool panelWallpaper: false
+                property bool panelWallpaper: true
                 property string panelWallpaperImage: ''
-                property real panelWallpaperDim: 0.75
-                property bool panelWallpaperBlur: false
-                property int panelWallpaperBlurRadius: 24
+                property real panelWallpaperDim: 0.85
+                property bool panelWallpaperBlur: true
+                property int panelWallpaperBlurRadius: 64
+                // Minutes added to the displayed clocks only
+                property int clockOffset: 0
             }
 
             // On/off, the timeout and history are in general
@@ -83,6 +85,8 @@ Singleton {
                 // App name -> "popup", "center" or "off"; absent is "all"
                 property var rules: ({})
                 property var knownApps: []
+                // App names whose notifications show no action or reply buttons
+                property var noButtonsApps: []
             }
 
             // wl-gammactl-rust's values; they scale what Color Settings has set, and the temperature warms it further
@@ -97,6 +101,11 @@ Singleton {
 
             property JsonObject bar: JsonObject {
                 property string position: "top"
+                // Hides the bar until the pointer reaches its edge
+                property bool hoverToReveal: false
+                property bool revealInFullscreen: false
+                // Height of the edge strip that shows the bar
+                property int hoverRegion: 4
                 // The colors have a light mode copy
                 property string pillColor: "#c30f0f0f"
                 property string pillColorLight: "#c3f5f5f5"
@@ -106,13 +115,14 @@ Singleton {
                 property string pillBorderColorLight: "#26000000"
                 property bool pillBlur: false
                 property bool showBluetooth: true
-                property bool showGameMode: true
+                property bool showGameMode: false
                 property bool showNetwork: true
+                property bool showVpnProxy: false
                 property bool showClockAndDate: true
                 property bool showClockOnly: false
-                property bool showColorPicker: true
-                property bool showScreenshot: true
-                property bool showNightLight: true
+                property bool showColorPicker: false
+                property bool showScreenshot: false
+                property bool showNightLight: false
                 property int workspaceNumbers: 10
                 // Screen name -> its own workspace count; others use workspaceNumbers
                 property var workspaceNumbersPerMonitor: ({})
@@ -122,7 +132,7 @@ Singleton {
                 property bool onlyAccessibleWorkspaces: false
                 property bool trayIconTint: true
                 // Behind a ⋯ button until clicked
-                property bool collapseTray: false
+                property bool collapseTray: true
                 property bool workspaceIconTint: true
             }
 
@@ -153,7 +163,20 @@ Singleton {
                 property bool blockVerticalScreens: false
                 property bool muteMicOnLock: true
                 property bool muteSpeakerOnLock: true
+                // Off when a display manager already handled the login
+                property bool lockOnLogin: true
            }
+
+            property JsonObject dock: JsonObject {
+                property bool enabled: false
+                property var pinnedApps: []
+                property bool hoverToReveal: false
+                property int hoverRegion: 6
+                property int hideDelay: 400
+                property bool allScreens: true
+                property bool showOverviewButton: true
+                property int iconSize: 28
+            }
 
             // Minutes
             property JsonObject phone: JsonObject {

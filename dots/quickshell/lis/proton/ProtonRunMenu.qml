@@ -160,10 +160,36 @@ Item {
                         radius: 6
                         color: root.current === choice.index ? Theme.hover : "transparent"
 
+                        Item {
+                            anchors.left: parent.left
+                            anchors.leftMargin: 10
+                            anchors.verticalCenter: parent.verticalCenter
+                            width: 24
+                            height: 24
+
+                            Image {
+                                anchors.fill: parent
+                                visible: choice.modelData.icon !== ""
+                                source: choice.modelData.icon ?? ""
+                                sourceSize { width: 48; height: 48 }
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                asynchronous: true
+                            }
+
+                            Text {
+                                anchors.centerIn: parent
+                                visible: choice.modelData.icon === ""
+                                text: "?"
+                                color: Theme.textDim
+                                font.pixelSize: 14
+                            }
+                        }
+
                         Column {
                             anchors.left: parent.left
                             anchors.right: parent.right
-                            anchors.leftMargin: 10
+                            anchors.leftMargin: 42
                             anchors.rightMargin: 64
                             anchors.verticalCenter: parent.verticalCenter
                             spacing: 1

@@ -9,6 +9,7 @@
 #   proton-games.py set-direct <id> <0|1>        non-Steam only: Play runs it without Steam
 #   proton-games.py set-exes <id> <json>         non-Steam only: { "paths": [...], "active": "..." }
 #   proton-games.py set-terminal <id> <0|1>      non-Steam only: Play opens a terminal for the logs
+#   proton-games.py set-name <id> <name>          the panel's name for it; empty restores the real one
 #   proton-games.py run <id> [exe]                runs a non-Steam game with its Proton, or natively
 #   proton-games.py list-tools                    prints JSON: { installed, available }
 #   proton-games.py releases                      prints JSON: { releases, error }
@@ -445,6 +446,169 @@ def exe_exists(path):
     return os.path.isfile(path) or shutil.which(path) is not None
 
 
+ICON_DIR = os.path.expanduser("~/.cache/lis/proton-icons")
+
+
+def png_chunk(kind, payload):
+    return struct.pack(">I", len(payload)) + kind + payload + struct.pack(">I", zlib.crc32(kind + payload))
+
+
+def encode_png(width, height, pixels):
+    rows = b"".join(b"\0" + pixels[y * width * 4:(y + 1) * width * 4] for y in range(height))
+    return (b"\x89PNG\r\n\x1a\n" + png_chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+            + png_chunk(b"IDAT", zlib.compress(rows)) + png_chunk(b"IEND", b""))
+
+
+# An icon resource is a BMP with its height doubled, an AND mask after the pixels, or a PNG already
+def decode_icon(blob):
+    if blob[:8] == b"\x89PNG\r\n\x1a\n":
+        return blob
+    if len(blob) < 40:
+        return None
+    size, width, height, _planes, bits, compression = struct.unpack_from("<IiiHHI", blob, 0)
+    if size < 40 or width <= 0 or height <= 0 or compression != 0 or bits not in (1, 4, 8, 24, 32):
+        return None
+    height //= 2
+    colors = 2 ** bits if bits <= 8 else 0
+    palette = blob[size:size + colors * 4]
+    stride = ((width * bits + 31) // 32) * 4
+    start = size + colors * 4
+    pixels = blob[start:start + stride * height]
+    if len(pixels) < stride * height:
+        return None
+    mask = blob[start + stride * height:]
+    mask_stride = ((width + 31) // 32) * 4
+    out = bytearray(width * height * 4)
+    alpha = False
+    for y in range(height):
+        row = pixels[(height - 1 - y) * stride:]
+        for x in range(width):
+            at = (y * width + x) * 4
+            if bits == 32:
+                b, g, r, a = row[x * 4], row[x * 4 + 1], row[x * 4 + 2], row[x * 4 + 3]
+                alpha = alpha or a != 0
+            elif bits == 24:
+                b, g, r, a = row[x * 3], row[x * 3 + 1], row[x * 3 + 2], 255
+            else:
+                if bits == 8:
+                    index = row[x]
+                elif bits == 4:
+                    index = (row[x // 2] >> (4 if x % 2 == 0 else 0)) & 0xF
+                else:
+                    index = (row[x // 8] >> (7 - x % 8)) & 1
+                if index * 4 + 2 >= len(palette):
+                    return None
+                b, g, r = palette[index * 4], palette[index * 4 + 1], palette[index * 4 + 2]
+                a = 255
+            out[at:at + 4] = bytes((r, g, b, a))
+    if mask and (bits != 32 or not alpha):
+        for y in range(height):
+            row = mask[(height - 1 - y) * mask_stride:]
+            for x in range(width):
+                if (row[x // 8] >> (7 - x % 8)) & 1:
+                    out[(y * width + x) * 4 + 3] = 0
+    return encode_png(width, height, bytes(out))
+
+
+# The PE resource tree: one level each for type, id and language
+def pe_icon(path):
+    try:
+        with open(path, "rb") as file:
+            data = file.read()
+    except OSError:
+        return None
+    if data[:2] != b"MZ" or len(data) < 64:
+        return None
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    if data[pe:pe + 4] != b"PE\0\0":
+        return None
+    sections, optional = struct.unpack_from("<H", data, pe + 6)[0], struct.unpack_from("<H", data, pe + 20)[0]
+    header = pe + 24
+    magic = struct.unpack_from("<H", data, header)[0]
+    rva, size = struct.unpack_from("<II", data, header + (96 if magic == 0x10B else 112) + 16)
+    if not rva or not size:
+        return None
+    spans = []
+    for index in range(sections):
+        at = header + optional + index * 40
+        vsize, vaddr, rsize, raddr = struct.unpack_from("<IIII", data, at + 8)
+        spans.append((vaddr, max(vsize, rsize), raddr))
+
+    def offset(address):
+        for vaddr, vsize, raddr in spans:
+            if vaddr <= address < vaddr + vsize:
+                return raddr + address - vaddr
+        return None
+
+    base = offset(rva)
+    if base is None:
+        return None
+
+    def entries(directory):
+        named, ids = struct.unpack_from("<HH", data, base + directory + 12)
+        found = []
+        for index in range(named + ids):
+            at = base + directory + 16 + index * 8
+            name, target = struct.unpack_from("<II", data, at)
+            found.append((name, target & 0x7FFFFFFF, bool(target & 0x80000000)))
+        return found
+
+    groups, icons = {}, {}
+
+    def walk(directory, level, kind, ident):
+        for name, target, is_dir in entries(directory):
+            if level == 1:
+                if not is_dir and kind in (3, 14):
+                    address, length = struct.unpack_from("<II", data, base + target)
+                    at = offset(address)
+                    if at is not None:
+                        (groups if kind == 14 else icons).setdefault(ident, data[at:at + length])
+            elif is_dir:
+                walk(target, level - 1, name if level == 3 else kind, name if level == 2 else ident)
+
+    walk(0, 3, None, None)
+    best, chosen = -1, None
+    for group in groups.values():
+        count = struct.unpack_from("<H", group, 4)[0]
+        for index in range(count):
+            width, height, _colors, _reserved, _planes, bits, _length, icon_id = struct.unpack_from("<BBBBHHIH", group, 6 + index * 14)
+            icon = icons.get(icon_id)
+            if icon is None:
+                continue
+            score = (width or 256) * (height or 256) * 100 + bits
+            if score > best:
+                best, chosen = score, icon
+    return decode_icon(chosen) if chosen else None
+
+
+def icon_path(exe):
+    if not exe or not os.path.isfile(exe):
+        return ""
+    key = hashlib.sha1(exe.encode()).hexdigest()[:16]
+    cached = os.path.join(ICON_DIR, key + ".png")
+    missing = os.path.join(ICON_DIR, key + ".none")
+    for path in (cached, missing):
+        try:
+            if os.path.getmtime(path) >= os.path.getmtime(exe):
+                return path if path == cached else ""
+        except OSError:
+            pass
+    try:
+        png = pe_icon(exe)
+        os.makedirs(ICON_DIR, exist_ok=True)
+        if not png:
+            # So the exe isn't read again on every scan
+            open(missing, "w").close()
+            return ""
+        temp = cached + ".lis-temp"
+        with open(temp, "wb") as file:
+            file.write(png)
+        os.replace(temp, cached)
+        return cached
+    except (OSError, struct.error, ValueError, zlib.error):
+        return ""
+
+
 def list_games():
     settings = load_settings()
     direct = id_set(settings, "direct")
@@ -452,6 +616,9 @@ def list_games():
     saved_exes = settings.get("exes", {})
     if not isinstance(saved_exes, dict):
         saved_exes = {}
+    names = settings.get("names", {})
+    if not isinstance(names, dict):
+        names = {}
     games = {}
     tools = {"": "Default"}
     for root in steam_roots():
@@ -478,6 +645,7 @@ def list_games():
                 game["activeExe"] = ""
                 game["shortcutExe"] = ""
                 game["exe"] = ""
+                game["icon"] = ""
             else:
                 entry = saved_exes.get(game["id"])
                 paths = [path for path in entry.get("paths", []) if isinstance(path, str) and path] \
@@ -488,10 +656,16 @@ def list_games():
                     paths.insert(0, game["exe"])
                 if active not in paths:
                     active = paths[0] if paths else ""
-                game["exes"] = [{"path": path, "exists": exe_exists(path)} for path in paths]
+                game["exes"] = [{"path": path, "exists": exe_exists(path), "icon": icon_path(resolve_exe(path, game))}
+                                for path in paths]
                 game["activeExe"] = active
                 game["shortcutExe"] = resolve_exe(game["exe"], game) if game["exe"] else ""
                 game["runnable"] = any(exe["exists"] for exe in game["exes"])
+                game["icon"] = next((exe["icon"] for exe in game["exes"] if exe["path"] == active and exe["icon"]), "") \
+                    or next((exe["icon"] for exe in game["exes"] if exe["icon"]), "")
+            alias = names.get(game["id"])
+            if isinstance(alias, str) and alias.strip():
+                game["name"] = alias.strip()
             games[game["id"] or game["name"]] = game
         for name, label, _ in official_tools(root):
             tools.setdefault(name, label)
@@ -758,6 +932,23 @@ def set_terminal(app_id, on):
     else:
         ids.discard(app_id)
     settings["terminal"] = sorted(ids)
+    save_settings(settings)
+
+
+def set_name(app_id, name):
+    find_game(app_id)
+    settings = load_settings()
+    names = settings.get("names")
+    names = dict(names) if isinstance(names, dict) else {}
+    name = clean(name).strip()
+    if name:
+        names[app_id] = name
+    else:
+        names.pop(app_id, None)
+    if names:
+        settings["names"] = names
+    else:
+        settings.pop("names", None)
     save_settings(settings)
 
 
@@ -1099,6 +1290,7 @@ COMMANDS = {
     "delete-tool": (delete_tool, (1,), True),
     "set-direct": (set_direct, (2,), False),
     "set-terminal": (set_terminal, (2,), False),
+    "set-name": (set_name, (2,), False),
     "set-exes": (set_exes, (2,), True),
     "run": (run_or_notify, (1, 2), False),
     "list-tools": (lambda: print(json.dumps(list_tools())), (0,), False),

@@ -12,17 +12,37 @@ PanelWindow {
     color: "transparent"
     anchors.bottom: true
     anchors.right: true
+    // Blur comes from the same Hyprland rule as the shell's other popups
+    WlrLayershell.namespace: "quickshell:popup"
 
-    visible: notifModel.count > 0
-    implicitWidth: notifModel.count > 0 ? 450 : 0
-    implicitHeight: notifModel.count > 0 ? notifColumn.implicitHeight + 16 : 0
+    // Newest last; one card per app
+    property var groups: []
+
+    readonly property int notificationCount: {
+        let count = 0
+        for (const group of root.groups)
+            count += group.notifications.length
+        return count
+    }
+
+    visible: root.notificationCount > 0
+    implicitWidth: root.notificationCount > 0 ? 450 : 0
+    implicitHeight: root.notificationCount > 0 ? groupColumn.implicitHeight + 16 : 0
 
     WlrLayershell.layer: WlrLayer.Overlay
-    WlrLayershell.exclusiveZone: notifModel.count > 0 ? 0 : -1
+    WlrLayershell.exclusiveZone: root.notificationCount > 0 ? 0 : -1
     // Only while typing a reply
     WlrLayershell.keyboardFocus: keyboard.mode
 
+    onNotificationCountChanged: if (root.notificationCount === 0) root.focusedScreen = null
+
     property Item replyCard: null
+
+    // One timer per notification, independent of the group card's rows
+    property var timeouts: []
+    property var watchers: []
+    property var pausedGroups: []
+    property var replyingNotification: null
 
     // The first landscape screen (portrait ones are side monitors), else the first
     readonly property var mainScreen: Quickshell.screens.find(s => s.width >= s.height) ?? Quickshell.screens[0]
@@ -30,6 +50,174 @@ PanelWindow {
     screen: SettingsData.s.general.notificationsMainMonitorOnly
         ? root.mainScreen
         : (focusedScreen ?? Quickshell.screens[0])
+
+    Component {
+        id: timeoutComponent
+
+        Timer {
+            repeat: false
+        }
+    }
+
+    Component {
+        id: closeWatcherComponent
+
+        Connections {
+            property var notification
+            target: notification
+            function onClosed() { root.removeNotification(notification) }
+        }
+    }
+
+    function watchNotification(notification): void {
+        const watcher = closeWatcherComponent.createObject(root, { notification: notification })
+        if (watcher)
+            root.watchers = root.watchers.concat([{ notification: notification, watcher: watcher }])
+    }
+
+    function unwatchNotification(notification): void {
+        const index = root.watchers.findIndex(entry => entry.notification === notification)
+        if (index < 0) return
+        const entry = root.watchers[index]
+        entry.watcher.destroy()
+        const next = root.watchers.slice()
+        next.splice(index, 1)
+        root.watchers = next
+    }
+
+    function _hasNotification(notification): bool {
+        for (let i = 0; i < root.groups.length; i++) {
+            if (root.groups[i].notifications.includes(notification))
+                return true
+        }
+        return false
+    }
+
+    function startTimeout(notification): void {
+        if (!notification || !root._hasNotification(notification)) return
+        root.stopTimeout(notification)
+
+        const timer = timeoutComponent.createObject(root)
+        if (!timer) return
+        timer.interval = notification.expireTimeout > 0 ? notification.expireTimeout : SettingsData.s.general.notificationTimeout * 1000
+        timer.triggered.connect(() => notification.expire())
+        root.timeouts = root.timeouts.concat([{ notification: notification, timer: timer }])
+
+        const app = notification.appName ?? ""
+        if (!root.pausedGroups.includes(app) && notification !== root.replyingNotification)
+            timer.start()
+    }
+
+    function stopTimeout(notification): void {
+        const index = root.timeouts.findIndex(entry => entry.notification === notification)
+        if (index < 0) return
+        const entry = root.timeouts[index]
+        entry.timer.stop()
+        entry.timer.destroy()
+        const next = root.timeouts.slice()
+        next.splice(index, 1)
+        root.timeouts = next
+    }
+
+    function setGroupPaused(group, paused): void {
+        const app = group?.appName ?? ""
+        if (root.pausedGroups.includes(app) === paused) return
+
+        root.pausedGroups = paused ? root.pausedGroups.concat([app])
+            : root.pausedGroups.filter(name => name !== app)
+        for (const entry of root.timeouts) {
+            if ((entry.notification.appName ?? "") !== app) continue
+            if (entry.notification === root.replyingNotification) continue
+            if (paused) entry.timer.stop()
+            else entry.timer.start()
+        }
+    }
+
+    function setReplying(notification): void {
+        if (root.replyingNotification === notification) return
+        const previous = root.replyingNotification
+        root.replyingNotification = notification
+        if (previous) root.startTimeout(previous)
+        if (notification) root.stopTimeout(notification)
+    }
+
+    function _oldestNotification(): var {
+        for (let i = 0; i < root.groups.length; i++) {
+            const group = root.groups[i]
+            if (!group.leaving && group.notifications.length > 0)
+                return group.notifications[group.notifications.length - 1]
+        }
+        return null
+    }
+
+    function addNotification(notification): void {
+        if (root.notificationCount >= 8) {
+            const oldest = root._oldestNotification()
+            if (oldest) oldest.expire()
+        }
+
+        const app = notification.appName ?? ""
+        const next = root.groups.slice()
+        let index = -1
+        for (let i = 0; i < next.length; i++) {
+            if (next[i].appName === app) {
+                index = i
+                break
+            }
+        }
+
+        if (index < 0) {
+            next.push({ appName: app, notifications: [notification], expanded: false, leaving: false })
+        } else {
+            const group = next[index]
+            next[index] = Object.assign({}, group, {
+                notifications: group.leaving ? [notification] : [notification].concat(group.notifications),
+                leaving: false
+            })
+        }
+
+        notification.tracked = true
+        root.groups = next
+        root.watchNotification(notification)
+        root.startTimeout(notification)
+    }
+
+    function removeNotification(notification): void {
+        root.stopTimeout(notification)
+        root.unwatchNotification(notification)
+        if (root.replyingNotification === notification)
+            root.replyingNotification = null
+
+        let changed = false
+        const next = root.groups.map(group => {
+            if (group.leaving || !group.notifications.includes(notification))
+                return group
+            const notifications = group.notifications.filter(n => n !== notification)
+            changed = true
+            return Object.assign({}, group, notifications.length === 0
+                ? { leaving: true }
+                : { notifications: notifications })
+        })
+        if (changed)
+            root.groups = next
+    }
+
+    function removeGroup(group): void {
+        root.groups = root.groups.filter(g => g !== group)
+    }
+
+    function toggleGroup(group): void {
+        const index = root.groups.indexOf(group)
+        if (index < 0) return
+        const next = root.groups.slice()
+        next[index] = Object.assign({}, group, { expanded: !group.expanded })
+        root.groups = next
+    }
+
+    function dismissGroup(group): void {
+        for (const notification of group.notifications.slice())
+            notification.dismiss()
+    }
 
     NotificationServer {
         id: server
@@ -69,7 +257,7 @@ PanelWindow {
                 if (GameApps.isGame(focusedAppId)) return
             }
 
-            if (notifModel.count === 0) {
+            if (root.notificationCount === 0) {
                 const focusedName = Hyprland.focusedMonitor?.name
                 for (let i = 0; i < Quickshell.screens.length; i++) {
                     if (Quickshell.screens[i].name === focusedName) {
@@ -79,16 +267,7 @@ PanelWindow {
                 }
             }
 
-            if (notifModel.count >= 8) {
-                // Its card removes itself once the notification closes
-                const oldest = notifModel.get(0).notif
-                if (oldest) oldest.expire()
-                else notifModel.remove(0)
-            }
-
-            // Kept while its card shows; untracked ones are dropped as "dismissed"
-            notif.tracked = true
-            notifModel.append({ notif: notif })
+            root.addNotification(notif)
         }
     }
 
@@ -99,51 +278,41 @@ PanelWindow {
         initialFocus: root.replyCard?.replyField ?? null
     }
 
-    ListModel {
-        id: notifModel
-        onCountChanged: {
-            if (count === 0) root.focusedScreen = null
-        }
-    }
-
     Column {
-        id: notifColumn
+        id: groupColumn
         anchors {
             bottom: parent.bottom
             right: parent.right
             margins: 10
         }
-        spacing: 4
-        property int count: notifModel.count
+        spacing: 6
 
         Repeater {
-            model: notifModel
-            delegate: NotificationCard {
-                id: card
+            model: root.groups.length
+            delegate: NotificationGroup {
+                id: groupCard
 
-                notification: model.notif
-                onDismissed: {
-                    if (root.replyCard === card) root.replyCard = null
-                    if (index < 0) return
-                    if (notifModel.count > 1) {
-                        notifModel.remove(index)
-                    } else {
-                        card.leaving = true
-                        leaveTimer.restart()
-                    }
-                }
-                onReplyingChanged: {
-                    if (card.replying) root.replyCard = card
-                    else if (root.replyCard === card) root.replyCard = null
-                }
+                required property int index
 
-                Timer {
-                    id: leaveTimer
-                    interval: 180
-                    onTriggered: {
-                        if (index >= 0 && index < notifModel.count)
-                            notifModel.remove(index)
+                group: root.groups[index] ?? null
+
+                onGroupDismissed: root.dismissGroup(groupCard.group)
+                onToggled: root.toggleGroup(groupCard.group)
+                onPausedChanged: root.setGroupPaused(groupCard.group, groupCard.paused)
+                onGone: {
+                    root.setGroupPaused(groupCard.group, false)
+                    if (root.replyCard === groupCard) {
+                        root.replyCard = null
+                        root.setReplying(null)
                     }
+                    root.removeGroup(groupCard.group)
+                }
+                onReplyRowChanged: {
+                    root.setReplying(groupCard.replyRow?.notification ?? null)
+                    if (groupCard.replyRow !== null)
+                        root.replyCard = groupCard
+                    else if (root.replyCard === groupCard)
+                        root.replyCard = null
                 }
             }
         }

@@ -110,6 +110,16 @@ Singleton {
         root.settings.rules = rules;
     }
 
+    function buttonsEnabled(app: string): bool {
+        return !(root.settings.noButtonsApps ?? []).includes(app);
+    }
+
+    function setButtonsEnabled(app: string, on: bool): void {
+        const off = (root.settings.noButtonsApps ?? []).filter(name => name !== app);
+        if (!on) off.push(app);
+        root.settings.noButtonsApps = off;
+    }
+
     // For Settings to list
     function noteApp(app: string): void {
         if (app === "" || root.settings.knownApps.includes(app))

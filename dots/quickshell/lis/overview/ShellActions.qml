@@ -24,6 +24,7 @@ QtObject {
         { label: "To-Do", keywords: "todo tasks", icon: "todo", run: () => todoWindow.shown = true },
         { label: "Goals", icon: "goals", run: () => goalsWindow.shown = true },
         { label: "Notes", icon: "notes", run: () => notesWindow.shown = true },
+        { label: "Reminders", keywords: "remind pill alarm", icon: "calendar", run: () => reminderWindow.shown = true },
         { label: "Music", keywords: "player songs spotify library playlists downloads", icon: "music", run: () => musicWindow.shown = true },
         { label: "Notification Center", keywords: "notifications history", icon: "notification", run: () => notificationCenterWindow.shown = true },
         { label: "Wellbeing", keywords: "screen time usage", icon: "wellbeing", run: () => wellbeingWindow.shown = true },

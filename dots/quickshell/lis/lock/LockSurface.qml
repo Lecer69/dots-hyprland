@@ -30,6 +30,7 @@ Item {
 
     // Usually primed before the lock starts; "" until it exists
     readonly property string blurredSource: _blurName.length > 0 ? (blurCache.urls[_blurName] ?? "") : ""
+    readonly property date shownDate: new Date(clock.date.getTime() + (SettingsData.s.general.clockOffset ?? 0) * 60000)
     readonly property string plainSource: wallpaperPath.length > 0 ? "file://" + wallpaperPath.split("/").map(encodeURIComponent).join("/") : ""
 
     // Coalesced: settings can change several at once
@@ -128,7 +129,7 @@ Item {
                     letterSpacing: -2
                 }
                 opacity: 0.92
-                text: Qt.formatTime(clock.date, "hh:mm")
+                text: Qt.formatTime(root.shownDate, "hh:mm")
             }
         }
 
@@ -151,7 +152,7 @@ Item {
                 readonly property var days: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
                 readonly property var months: ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"]
 
-                text: (days[clock.date.getDay()] + ", " + months[clock.date.getMonth()] + " " + clock.date.getDate()).toUpperCase()
+                text: (days[root.shownDate.getDay()] + ", " + months[root.shownDate.getMonth()] + " " + root.shownDate.getDate()).toUpperCase()
             }
         }
 

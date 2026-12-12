@@ -1,63 +1,42 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
-import qs.settings.data
 import qs.common
 
-Rectangle {
+// One notification inside a NotificationGroup
+Item {
     id: root
-    width: 400
-    height: content.implicitHeight + 24
-    radius: 12
-    color: Theme.panel
-    border.color: Theme.border
-    border.width: 1
-    opacity: root.appeared && !root.leaving ? 1 : 0
 
-    Behavior on opacity {
-        NumberAnimation {
-            duration: 150
-            easing.type: Easing.OutCubic
-        }
-    }
-
-    property bool appeared: false
-    property bool leaving: false
-
-    Component.onCompleted: root.appeared = true
-
-    signal dismissed
-
-    // Null once closed
     property var notification
-    property int timeout: (root.notification && root.notification.expireTimeout > 0) ? root.notification.expireTimeout : (SettingsData.s.general.notificationTimeout * 1000)
+    // The group this belongs to is open, or it has nothing to fold
+    property bool expanded: false
+    property bool single: false
+    property bool paused: false
+    // The first row carries the group's count and close button
+    property bool first: false
+    property int groupCount: 0
+    property bool groupExpanded: false
+    property bool buttonsEnabled: true
 
-    // "default" is the card click, not a button
+    readonly property bool full: root.expanded || root.single
+
+    // "default" is the row click, not a button
     readonly property var defaultAction: (root.notification?.actions ?? []).find(a => a.identifier === "default") ?? null
-    readonly property var buttonActions: (root.notification?.actions ?? []).filter(a => a.identifier !== "default")
+    readonly property var buttonActions: root.buttonsEnabled
+        ? (root.notification?.actions ?? []).filter(a => a.identifier !== "default")
+        : []
 
-    readonly property bool canReply: root.notification?.hasInlineReply ?? false
+    readonly property bool canReply: root.buttonsEnabled && (root.notification?.hasInlineReply ?? false)
     property bool replying: false
     readonly property Item replyField: replyInput
 
+    signal toggled()
+    signal groupCloseRequested()
+
+    implicitHeight: content.implicitHeight
+
     onReplyingChanged: {
-        if (root.replying) {
-            dismissTimer.stop()
+        if (root.replying)
             Qt.callLater(() => replyInput.forceActiveFocus())
-        } else if (!hoverArea.containsMouse) {
-            dismissTimer.restart()
-        }
-    }
-
-    // An untouched reply lets the keyboard go once the pointer leaves
-    HoverHandler {
-        id: cardHover
-    }
-
-    Timer {
-        interval: 700
-        running: root.replying && !cardHover.hovered && replyInput.text === ""
-        onTriggered: root.cancelReply()
     }
 
     function cancelReply(): void {
@@ -69,59 +48,32 @@ Rectangle {
         const text = replyInput.text.trim()
         const notification = root.notification
         if (text === "" || !notification) return
-        const resident = notification.resident
         root.replying = false
-        // Closes it unless it's resident, destroying this card
         notification.sendInlineReply(text)
-        if (resident) replyInput.text = ""
-    }
-
-    property bool _removed: false
-    function _remove() {
-        if (root._removed) return
-        root._removed = true
-        root.dismissed()
-    }
-
-    // Covers closes by the app
-    Connections {
-        target: root.notification
-        function onClosed() { root._remove() }
-    }
-
-    // Closing destroys this card before returning, so touch nothing after
-    function _close(expired) {
-        const notification = root.notification
-        if (!notification) root._remove()
-        else if (expired) notification.expire()
-        else notification.dismiss()
     }
 
     function _invoke(action) {
-        // invoke() closes it unless it's resident
-        const resident = root.notification?.resident ?? false
         action.invoke()
-        if (resident) dismissTimer.restart()
     }
 
+    // An untouched reply lets the keyboard go once the pointer leaves
     Timer {
-        id: dismissTimer
-        interval: root.timeout
-        running: true
-        onTriggered: root._close(true)
+        interval: 700
+        running: root.replying && !root.paused && !rowHover.containsMouse && replyInput.text === ""
+        onTriggered: root.cancelReply()
     }
 
     MouseArea {
-        id: hoverArea
+        id: rowHover
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: root.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
-        onClicked: if (root.defaultAction) root._invoke(root.defaultAction)
-        onContainsMouseChanged: {
-            if (containsMouse) {
-                dismissTimer.stop()
-            } else if (!root.replying) {
-                dismissTimer.restart()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        cursorShape: !root.full ? Qt.PointingHandCursor : root.defaultAction ? Qt.PointingHandCursor : Qt.ArrowCursor
+        onClicked: mouse => {
+            if (mouse.button === Qt.RightButton || !root.full) {
+                root.toggled()
+            } else if (root.defaultAction) {
+                root._invoke(root.defaultAction)
             }
         }
     }
@@ -132,150 +84,134 @@ Rectangle {
             left: parent.left
             right: parent.right
             top: parent.top
-            margins: 12
         }
-        spacing: 10
+        spacing: 6
 
         RowLayout {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 8
 
-            Item {
-                Layout.preferredWidth: 44
-                Layout.preferredHeight: 44
-                // The text can be two lines
-                Layout.alignment: Qt.AlignVCenter
-                visible: iconImage.status === Image.Ready || hintImage.status === Image.Ready
-
-                Image {
-                    id: hintImage
-                    anchors.fill: parent
-                    source: root.notification?.image ?? ""
-                    fillMode: Image.PreserveAspectCrop
-                    visible: status === Image.Ready
-
-                    layer.enabled: true
-                    layer.effect: OpacityMask {
-                        maskSource: Rectangle {
-                            width: hintImage.width
-                            height: hintImage.height
-                            radius: 8
-                        }
-                    }
-                }
-
-                Image {
-                    id: iconImage
-                    anchors.fill: parent
-                    visible: hintImage.status !== Image.Ready
-                    source: {
-                        const icon = root.notification?.appIcon
-                        if (!icon || icon === "") return ""
-                        if (icon.startsWith("/") || icon.startsWith("file://")) return icon
-                        return "image://icon/" + icon
-                    }
-                    sourceSize.width: 88
-                    sourceSize.height: 88
-                    fillMode: Image.PreserveAspectFit
-                    onStatusChanged: {
-                        if (status === Image.Error)
-                            console.log("[Notifications] Icon failed:", source)
-                    }
-                }
-            }
-
-            ColumnLayout {
+            Text {
+                text: root.notification?.summary ?? ""
+                visible: text !== ""
+                color: Theme.text
+                font.pixelSize: 13
+                font.weight: Font.Medium
                 Layout.fillWidth: true
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                textFormat: Text.PlainText
+            }
+
+            Rectangle {
                 Layout.alignment: Qt.AlignVCenter
-                spacing: 3
+                implicitWidth: countRow.implicitWidth + 10
+                implicitHeight: 20
+                radius: 10
+                visible: root.first && root.groupCount > 1
+                transform: Translate { y: 8 }
+                color: countHover.containsMouse ? Theme.hover : Theme.border
 
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
+                Row {
+                    id: countRow
 
-                    Text {
-                        id: appLabel
-                        text: root.notification?.appName ?? ""
-                        visible: text !== ""
-                        color: Theme.adapt("#808080")
-                        font.pixelSize: 12
-                        Layout.maximumWidth: 120
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                    }
+                    anchors.centerIn: parent
+                    spacing: 3
 
                     Text {
-                        visible: appLabel.visible && summaryLabel.visible
-                        text: "·"
-                        color: Theme.adapt("#4a4a4a")
-                        font.pixelSize: 12
-                    }
-
-                    Text {
-                        id: summaryLabel
-                        text: root.notification?.summary ?? ""
-                        visible: text !== ""
+                        text: root.groupCount
                         color: Theme.text
-                        font.pixelSize: 13
+                        font.pixelSize: 10
                         font.weight: Font.Medium
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        maximumLineCount: 1
-                        textFormat: Text.PlainText
+                    }
+
+                    Text {
+                        text: root.groupExpanded ? "⌃" : "⌄"
+                        color: Theme.text
+                        font.pixelSize: 10
                     }
                 }
 
-                Text {
-                    property string cleaned: (root.notification?.body ?? "")
-                        .replace(/<img[^>]*>/gi, "")
-                        .replace(/<[^>]*>/g, "")
-                        .trim()
+                MouseArea {
+                    id: countHover
 
-                    text: cleaned
-                    visible: cleaned !== ""
-                    color: Theme.adapt("#999999")
-                    font.pixelSize: 12
-                    Layout.fillWidth: true
-                    wrapMode: Text.Wrap
-                    maximumLineCount: 2
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.toggled()
                 }
             }
 
             Item {
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
-                Layout.alignment: Qt.AlignTop
+                id: closeButton
 
-                Text {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                implicitWidth: 20
+                implicitHeight: 20
+                visible: root.first
+                transform: Translate { y: 8 }
+
+                readonly property color crossColor: closeHover.containsMouse ? Theme.adapt("#dddddd") : Theme.adapt("#666666")
+
+                Rectangle {
                     anchors.centerIn: parent
-                    text: "✕"
-                    color: closeHover.containsMouse ? Theme.adapt("#dddddd") : Theme.adapt("#666666")
-                    font.pixelSize: 12
+                    width: 9
+                    height: 1
+                    radius: 0.5
+                    rotation: 45
+                    color: closeButton.crossColor
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 9
+                    height: 1
+                    radius: 0.5
+                    rotation: -45
+                    color: closeButton.crossColor
                 }
 
                 MouseArea {
                     id: closeHover
+
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onClicked: root._close(false)
+                    onClicked: root.groupCloseRequested()
                 }
             }
         }
 
-        // Only cards with actions
+        Text {
+            property string cleaned: (root.notification?.body ?? "")
+                .replace(/<img[^>]*>/gi, "")
+                .replace(/<[^>]*>/g, "")
+                .trim()
+
+            text: cleaned
+            visible: cleaned !== ""
+            color: Theme.adapt("#999999")
+            font.pixelSize: 12
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            maximumLineCount: root.full ? 2 : 1
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
+        }
+
+        // Only rows with actions, and only while the group is open
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            visible: (root.buttonActions.length > 0 || root.canReply) && !root.replying
+            visible: root.full && (root.buttonActions.length > 0 || root.canReply) && !root.replying
 
             Rectangle {
                 Layout.fillWidth: true
                 Layout.preferredWidth: 1
                 Layout.horizontalStretchFactor: 1
-                implicitHeight: 28
+                implicitHeight: 24
                 radius: 6
                 visible: root.canReply
                 color: replyHover.pressed ? Theme.fill("#333333") : replyHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
@@ -284,7 +220,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: "Reply"
                     color: Theme.text
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.weight: Font.Medium
                 }
 
@@ -303,7 +239,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     Layout.horizontalStretchFactor: 1
-                    implicitHeight: 28
+                    implicitHeight: 24
                     radius: 6
                     color: actionHover.pressed ? Theme.fill("#333333") : actionHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
@@ -313,7 +249,7 @@ Rectangle {
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.text
                         color: Theme.text
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         font.weight: Font.Medium
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
@@ -337,7 +273,7 @@ Rectangle {
 
             Rectangle {
                 Layout.fillWidth: true
-                implicitHeight: 30
+                implicitHeight: 26
                 radius: 6
                 color: Theme.hover
                 border.color: replyInput.activeFocus ? Theme.fill("#333333") : Theme.border
@@ -353,7 +289,7 @@ Rectangle {
                     color: Theme.text
                     selectionColor: Theme.fill("#333333")
                     selectedTextColor: Theme.adapt("#ffffff")
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     clip: true
                     selectByMouse: true
 
@@ -366,7 +302,7 @@ Rectangle {
                         visible: replyInput.text.length === 0
                         text: root.notification?.inlineReplyPlaceholder || "Reply"
                         color: Theme.textDim
-                        font.pixelSize: 12
+                        font.pixelSize: 11
                         elide: Text.ElideRight
                         width: parent.width
                     }
@@ -374,8 +310,8 @@ Rectangle {
             }
 
             Rectangle {
-                implicitWidth: sendLabel.implicitWidth + 20
-                implicitHeight: 30
+                implicitWidth: sendLabel.implicitWidth + 16
+                implicitHeight: 26
                 radius: 6
                 color: sendHover.pressed ? Theme.fill("#333333") : sendHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
@@ -384,7 +320,7 @@ Rectangle {
                     anchors.centerIn: parent
                     text: "Send"
                     color: Theme.text
-                    font.pixelSize: 12
+                    font.pixelSize: 11
                     font.weight: Font.Medium
                 }
 

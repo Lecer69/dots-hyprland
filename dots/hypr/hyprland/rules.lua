@@ -162,3 +162,5 @@ hl.layer_rule({ match = { namespace = "quickshell:freeze" }, no_anim = true})
 -- Blur behind the shell bar's pills. Only takes effect while the shell's
 -- "Pill Blur" setting turns blur on (it's off above, and windows opt out)
 hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true, ignore_alpha = 0.05 })
+hl.layer_rule({ match = { namespace = "quickshell:dock" }, blur = true, ignore_alpha = 0.05, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:popup" }, blur = true, ignore_alpha = 0.05, no_anim = true })

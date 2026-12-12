@@ -7,6 +7,7 @@ import qs.settings.components
 ColumnLayout {
     id: root
 
+    property string gameName: ""
     property string launch: ""
     property string tool: ""
     // { name, label }
@@ -28,6 +29,7 @@ ColumnLayout {
     property string active: ""
     property int _browsing: -1
 
+    signal nameEdited(string name)
     signal launchEdited(string options)
     signal toolChosen(string name)
     signal directToggled(bool on)
@@ -44,6 +46,8 @@ ColumnLayout {
     }
 
     function commit(): void {
+        if (nameField.text.trim() !== root.gameName)
+            root.nameEdited(nameField.text)
         if (field.text !== root.launch)
             root.launchEdited(field.text)
         for (let i = 0; i < exeModel.count; i++)
@@ -138,6 +142,25 @@ ColumnLayout {
     }
 
     spacing: 6
+
+    Text {
+        text: "Name"
+        font.pixelSize: 12
+        color: Theme.textDim
+    }
+
+    TextBox {
+        id: nameField
+
+        Layout.fillWidth: true
+        text: root.gameName
+        original: root.gameName
+        placeholder: "Game name"
+        onEditingFinished: {
+            if (text.trim() !== root.gameName)
+                root.nameEdited(text)
+        }
+    }
 
     Text {
         text: "Launch Options"

@@ -34,6 +34,12 @@ PanelFrame {
             || a.name.localeCompare(b.name))
     }
 
+    // The connected Wi-Fi network, which changes when switching between saved ones
+    readonly property string connectedWifi: {
+        const network = root._sortedNetworks.find(n => n.connected)
+        return network ? network.name : ""
+    }
+
     readonly property string statusText: {
         let text = "Disconnected"
         if (root.wiredDevices.some(d => d.connected)) {
@@ -70,7 +76,7 @@ PanelFrame {
     onWifiDevicesChanged: updateScanning()
     onPasswordTargetChanged: {
         passwordInput.text = ""
-        if (root.passwordTarget) passwordInput.forceActiveFocus()
+        if (root.passwordTarget) passwordInput.focusEnd()
     }
     Component.onCompleted: syncNetworks()
 
@@ -95,6 +101,9 @@ PanelFrame {
     }
 
     onActiveDeviceChanged: readConnectionName()
+    onConnectedWifiChanged: {
+        if (root.activeDevice?.type === DeviceType.Wifi) readConnectionName();
+    }
     onShownChanged: {
         updateScanning()
         if (!root.shown) {
@@ -125,229 +134,217 @@ PanelFrame {
         }
     }
 
-    ColumnLayout {
-        id: content
+    Flickable {
+        id: scroll
 
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.topMargin: 8
-        anchors.leftMargin: 24
-        anchors.rightMargin: 24
-        spacing: 20
-
-        ColumnLayout {
-            visible: root.wiredDevices.length > 0 || root.wifiDevices.length > 0
-            Layout.fillWidth: true
-            spacing: 8
-
-            InfoRow {
-                Layout.fillWidth: true
-                label: "Usage"
-                value: "↓ " + Format.rate(NetworkUsage.downRate) + "   ↑ " + Format.rate(NetworkUsage.upRate)
-            }
-
-            NetworkGraph {
-                Layout.fillWidth: true
-                Layout.preferredHeight: 72
-                active: root.shown
-            }
-        }
+        anchors.fill: parent
+        contentWidth: width
+        contentHeight: content.implicitHeight + 32
+        interactive: contentHeight > height
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
 
         ColumnLayout {
-            visible: root.wiredDevices.length > 0
-            Layout.fillWidth: true
-            spacing: 4
+            id: content
 
-            Text {
-                text: "Wired"
-                color: Theme.textDim
-                font.pixelSize: 12
-                font.weight: Font.Medium
-            }
+            x: 24
+            y: 8
+            width: scroll.width - 48
+            spacing: 20
 
-            Repeater {
-                model: root.wiredDevices
-
-                WiredDeviceItem {
-                    required property var modelData
-
-                    Layout.fillWidth: true
-                    device: modelData
-                    panelShown: root.shown
-                    details: root.activeDevice === modelData ? ipInfo : null
-                }
-            }
-        }
-
-        NetworkDetails {
-            Layout.fillWidth: true
-            details: root.activeDevice && root.activeDevice.type === DeviceType.Wired ? ipInfo : null
-            connection: root.connectionName
-        }
-
-        ColumnLayout {
-            visible: root.wifiDevices.length > 0
-            Layout.fillWidth: true
-            spacing: 4
-
-            RowLayout {
+            ColumnLayout {
+                visible: root.wiredDevices.length > 0 || root.wifiDevices.length > 0
                 Layout.fillWidth: true
+                spacing: 8
 
                 Text {
-                    Layout.fillWidth: true
-                    text: "Wi-Fi"
+                    text: "Traffic"
                     color: Theme.textDim
                     font.pixelSize: 12
                     font.weight: Font.Medium
                 }
 
-                ToggleSwitch {
-                    id: wifiToggle
+                InfoRow {
+                    Layout.fillWidth: true
+                    label: "Usage"
+                    value: "↓ " + Format.rate(NetworkUsage.downRate) + "   ↑ " + Format.rate(NetworkUsage.upRate)
+                }
 
-                    visible: Networking.wifiHardwareEnabled
-                    checked: Networking.wifiEnabled
-                    onToggled: v => {
-                        Networking.wifiEnabled = v
-                        wifiToggle.checked = Qt.binding(() => Networking.wifiEnabled)
+                NetworkGraph {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 72
+                    active: root.shown
+                }
+            }
+
+            NetworkDetails {
+                Layout.fillWidth: true
+                details: root.activeDevice ? ipInfo : null
+                connection: root.connectionName
+                active: root.shown
+            }
+
+            ColumnLayout {
+                visible: root.wiredDevices.length > 0
+                Layout.fillWidth: true
+                spacing: 8
+
+                Text {
+                    text: "Wired"
+                    color: Theme.textDim
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                }
+
+                Repeater {
+                    model: root.wiredDevices
+
+                    WiredDeviceItem {
+                        required property var modelData
+
+                        Layout.fillWidth: true
+                        device: modelData
+                        panelShown: root.shown
+                        details: root.activeDevice === modelData ? ipInfo : null
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: root.wifiDevices.length > 0
+                Layout.fillWidth: true
+                spacing: 8
+
+                RowLayout {
+                    Layout.fillWidth: true
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Wi-Fi"
+                        color: Theme.textDim
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                    }
+
+                    ToggleSwitch {
+                        id: wifiToggle
+
+                        visible: Networking.wifiHardwareEnabled
+                        checked: Networking.wifiEnabled
+                        onToggled: v => {
+                            Networking.wifiEnabled = v
+                            wifiToggle.checked = Qt.binding(() => Networking.wifiEnabled)
+                        }
+                    }
+                }
+
+                Text {
+                    visible: text !== ""
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignHCenter
+                    color: Theme.textDim
+                    font.pixelSize: 13
+                    text: {
+                        if (!Networking.wifiHardwareEnabled) return "Wi-Fi is turned off by a hardware switch"
+                        if (!Networking.wifiEnabled) return "Wi-Fi is off"
+                        if (root.wifiNetworks.length === 0) return "Searching for networks…"
+                        return ""
+                    }
+                }
+
+                // For a secured network that isn't saved yet
+                Rectangle {
+                    visible: root.passwordTarget !== null
+                    Layout.fillWidth: true
+                    implicitHeight: prompt.implicitHeight + 24
+                    radius: 8
+                    color: Theme.hover
+
+                    ColumnLayout {
+                        id: prompt
+
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 12
+                        spacing: 10
+
+                        Text {
+                            Layout.fillWidth: true
+                            elide: Text.ElideRight
+                            text: "Password for " + (root.passwordTarget ? root.passwordTarget.name : "")
+                            color: Theme.text
+                            font.pixelSize: 13
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            TextBox {
+                                id: passwordInput
+
+                                Layout.fillWidth: true
+                                placeholder: "Password"
+                                echoMode: TextInput.Password
+                                onAccepted: root.submitPassword()
+                            }
+
+                            PanelButton {
+                                text: "Cancel"
+                                onClicked: root.passwordTarget = null
+                            }
+
+                            PanelButton {
+                                text: "Connect"
+                                onClicked: root.submitPassword()
+                            }
+                        }
+                    }
+                }
+
+                Flickable {
+                    id: wifiList
+
+                    visible: Networking.wifiEnabled && root.wifiNetworks.length > 0
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: Math.min(wifiColumn.implicitHeight, 360)
+                    contentHeight: wifiColumn.implicitHeight
+                    clip: true
+                    boundsBehavior: Flickable.StopAtBounds
+
+                    Column {
+                        id: wifiColumn
+
+                        width: wifiList.width
+                        spacing: 2
+
+                        Repeater {
+                            model: root.wifiNetworks
+
+                            WifiNetworkItem {
+                                required property var modelData
+
+                                width: wifiColumn.width
+                                network: modelData
+                                expanded: root.expandedName === modelData.name
+                                onToggleRequested: root.expandedName = expanded ? "" : modelData.name
+                                onPasswordRequested: root.passwordTarget = modelData
+                            }
+                        }
                     }
                 }
             }
 
             Text {
-                visible: text !== ""
+                visible: root.wiredDevices.length === 0 && root.wifiDevices.length === 0
                 Layout.fillWidth: true
-                Layout.topMargin: 12
-                Layout.bottomMargin: 12
                 horizontalAlignment: Text.AlignHCenter
+                text: "No network devices"
                 color: Theme.textDim
                 font.pixelSize: 13
-                text: {
-                    if (!Networking.wifiHardwareEnabled) return "Wi-Fi is turned off by a hardware switch"
-                    if (!Networking.wifiEnabled) return "Wi-Fi is off"
-                    if (root.wifiNetworks.length === 0) return "Searching for networks…"
-                    return ""
-                }
             }
-
-            // For a secured network that isn't saved yet
-            Rectangle {
-                visible: root.passwordTarget !== null
-                Layout.fillWidth: true
-                Layout.topMargin: 4
-                Layout.bottomMargin: 4
-                implicitHeight: prompt.implicitHeight + 24
-                radius: 8
-                color: Theme.hover
-
-                ColumnLayout {
-                    id: prompt
-
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.margins: 12
-                    spacing: 10
-
-                    Text {
-                        Layout.fillWidth: true
-                        elide: Text.ElideRight
-                        text: "Password for " + (root.passwordTarget ? root.passwordTarget.name : "")
-                        color: Theme.text
-                        font.pixelSize: 13
-                    }
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
-
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: 28
-                            radius: 6
-                            color: Theme.border
-
-                            TextInput {
-                                id: passwordInput
-
-                                activeFocusOnTab: true
-                                anchors.fill: parent
-                                anchors.leftMargin: 10
-                                anchors.rightMargin: 10
-                                verticalAlignment: TextInput.AlignVCenter
-                                echoMode: TextInput.Password
-                                color: Theme.text
-                                font.pixelSize: 13
-                                clip: true
-                                selectByMouse: true
-
-                                Keys.onReturnPressed: root.submitPassword()
-                                Keys.onEnterPressed: root.submitPassword()
-
-                                Text {
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    visible: passwordInput.text.length === 0
-                                    text: "Password"
-                                    color: Theme.textDim
-                                    font.pixelSize: 13
-                                }
-                            }
-                        }
-
-                        PanelButton {
-                            text: "Cancel"
-                            onClicked: root.passwordTarget = null
-                        }
-
-                        PanelButton {
-                            text: "Connect"
-                            onClicked: root.submitPassword()
-                        }
-                    }
-                }
-            }
-
-            Flickable {
-                id: wifiList
-
-                visible: Networking.wifiEnabled && root.wifiNetworks.length > 0
-                Layout.fillWidth: true
-                Layout.preferredHeight: Math.min(wifiColumn.implicitHeight, 360)
-                contentHeight: wifiColumn.implicitHeight
-                clip: true
-                boundsBehavior: Flickable.StopAtBounds
-
-                Column {
-                    id: wifiColumn
-
-                    width: wifiList.width
-                    spacing: 2
-
-                    Repeater {
-                        model: root.wifiNetworks
-
-                        WifiNetworkItem {
-                            required property var modelData
-
-                            width: wifiColumn.width
-                            network: modelData
-                            expanded: root.expandedName === modelData.name
-                            onToggleRequested: root.expandedName = expanded ? "" : modelData.name
-                            onPasswordRequested: root.passwordTarget = modelData
-                        }
-                    }
-                }
-            }
-        }
-
-        Text {
-            visible: root.wiredDevices.length === 0 && root.wifiDevices.length === 0
-            Layout.fillWidth: true
-            Layout.topMargin: 12
-            horizontalAlignment: Text.AlignHCenter
-            text: "No network devices"
-            color: Theme.textDim
-            font.pixelSize: 13
         }
     }
 }

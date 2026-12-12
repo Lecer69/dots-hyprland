@@ -247,6 +247,7 @@ Rectangle {
             TimeDatePage {}
             NotificationsPage {}
             BarPage {}
+            DockPage {}
             LockPage {}
             IdlePage {}
             DevicesPage {}

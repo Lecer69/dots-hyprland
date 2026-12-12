@@ -40,6 +40,22 @@ Item {
             spacing: 0
 
             SectionHeader {
+                title: "Startup"
+            }
+
+            SettingRow {
+                label: "Lock Screen on Login"
+                description: "Locks when Hyprland starts. Turn off when a display manager such as SDDM already asked for your password."
+                ToggleSwitch {
+                    checked: SettingsData.s.lockScreen.lockOnLogin
+                    onToggled: v => SettingsData.s.lockScreen.lockOnLogin = v
+                }
+            }
+
+            Item {
+                height: 16
+            }
+            SectionHeader {
                 title: "Appearance"
             }
 

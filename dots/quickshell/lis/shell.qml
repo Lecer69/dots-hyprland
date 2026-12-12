@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import qs.bar
+import qs.dock
 import qs.notification
 import qs.volume
 import qs.brightness
@@ -15,9 +16,11 @@ import qs.common
 import qs.lock
 import qs.polkit
 import qs.settings
+import qs.settings.data
 import qs.gamma
 import qs.todo
 import qs.calendar
+import qs.reminder
 import qs.cheatsheet
 import qs.wellbeing
 import qs.battery
@@ -56,7 +59,12 @@ ShellRoot {
         onLoaded: {
             if (!done && Quickshell.env("ON_HYPRSTART") === "true") {
                 done = true
-                screenLock.lockAtBoot()
+                if (SettingsData.s.lockScreen.lockOnLogin) {
+                    screenLock.lockAtBoot()
+                } else {
+                    // A display manager already asked for the password
+                    covered = true
+                }
                 WorkspaceBlocks.focusStartWorkspaces()
             } else if (done) {
                 // A reload after the first load: the boot lock already ran
@@ -69,7 +77,8 @@ ShellRoot {
     }
 
     // Nothing shows until the boot lock actually covers the screens, so no frame of bar before it
-    readonly property bool bootLocking: Quickshell.env("ON_HYPRSTART") === "true" && !bootLock.covered
+    readonly property bool bootLocking: Quickshell.env("ON_HYPRSTART") === "true"
+        && SettingsData.s.lockScreen.lockOnLogin && !bootLock.covered
 
     property Connections _bootCoverWatcher: Connections {
         target: screenLock
@@ -209,6 +218,10 @@ ShellRoot {
         id: calendarWindow
     }
 
+    ReminderWindow {
+        id: reminderWindow
+    }
+
     PowerDialog {
         id: powerDialog
     }
@@ -223,6 +236,11 @@ ShellRoot {
     }
 
     BarBlur {
+    }
+
+    Dock {
+        active: !root.bootLocking
+        locked: screenLock.isLocked
     }
 
     Process {

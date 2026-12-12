@@ -175,5 +175,35 @@ ScrollView {
         }
 
         Item { height: 16 }
+        SectionHeader { title: "App Buttons" }
+
+        Text {
+            Layout.fillWidth: true
+            Layout.leftMargin: 16
+            Layout.rightMargin: 16
+            Layout.bottomMargin: 6
+            wrapMode: Text.Wrap
+            text: root.settings.knownApps.length === 0
+                ? "Apps show here after their first notification."
+                : "Turn off action and reply buttons for an app. The card still opens on click."
+            color: Theme.textDim
+            font.pixelSize: 12
+        }
+
+        Repeater {
+            model: root.settings.knownApps
+
+            SettingRow {
+                required property string modelData
+
+                label: modelData
+                ToggleSwitch {
+                    checked: NotificationState.buttonsEnabled(modelData)
+                    onToggled: v => NotificationState.setButtonsEnabled(modelData, v)
+                }
+            }
+        }
+
+        Item { height: 16 }
     }
 }

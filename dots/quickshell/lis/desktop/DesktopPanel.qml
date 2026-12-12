@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import qs.settings.data
 import qs.tools
 import qs.common
 
@@ -34,6 +35,8 @@ Item {
         precision: SystemClock.Minutes
     }
 
+    readonly property date shownDate: new Date(clock.date.getTime() + (SettingsData.s.general.clockOffset ?? 0) * 60000)
+
     Rectangle {
         anchors.fill: parent
         color: Theme.adapt("#000000")
@@ -59,7 +62,7 @@ Item {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatTime(clock.date, "hh:mm")
+                text: Qt.formatTime(root.shownDate, "hh:mm")
                 color: Theme.text
                 font.pixelSize: 108
                 font.weight: Font.Light
@@ -68,7 +71,7 @@ Item {
 
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: Qt.formatDate(clock.date, "dddd, MMMM d").toUpperCase()
+                text: Qt.formatDate(root.shownDate, "dddd, MMMM d").toUpperCase()
                 color: dateArea.containsMouse ? Theme.text : Theme.adapt("#b3b3b3")
                 font.pixelSize: 16
                 font.letterSpacing: 2

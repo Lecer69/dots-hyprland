@@ -54,6 +54,37 @@ Item {
             }
 
             Item { height: 8 }
+            SectionHeader { title: "Behavior" }
+
+            SettingRow {
+                label: "Hover to Reveal"
+                description: "The bar hides until the pointer reaches its edge"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.hoverToReveal
+                    onToggled: v => SettingsData.s.bar.hoverToReveal = v
+                }
+            }
+            SettingRow {
+                label: "Reveal on Fullscreen"
+                description: "Allow the hover reveal while a fullscreen window is focused"
+                available: SettingsData.s.bar.hoverToReveal
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.revealInFullscreen
+                    onToggled: v => SettingsData.s.bar.revealInFullscreen = v
+                }
+            }
+            SettingRow {
+                label: "Reveal Zone"
+                description: "Height of the edge strip that shows the bar"
+                available: SettingsData.s.bar.hoverToReveal
+                IntSlider {
+                    from: 2; to: 16; stepSize: 1; suffix: "px"
+                    value: SettingsData.s.bar.hoverRegion
+                    onChanged: v => SettingsData.s.bar.hoverRegion = v
+                }
+            }
+
+            Item { height: 8 }
             SectionHeader { title: "Workspace" }
 
             SettingRow {
@@ -204,6 +235,14 @@ Item {
                 ToggleSwitch {
                     checked: SettingsData.s.bar.showNetwork
                     onToggled: v => SettingsData.s.bar.showNetwork = v
+                }
+            }
+            SettingRow {
+                label: "Show Vpn/Proxy Icon"
+                description: "Shows beside the notification icon when a VPN tunnel or the 10808 proxy is active"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showVpnProxy
+                    onToggled: v => SettingsData.s.bar.showVpnProxy = v
                 }
             }
 

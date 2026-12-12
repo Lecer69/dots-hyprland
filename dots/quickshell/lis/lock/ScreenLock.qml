@@ -313,6 +313,7 @@ QtObject {
     }
 
     function lockAtBoot() {
+        if (!SettingsData.s.lockScreen.lockOnLogin) return
         root._wallpaperPending = true
         _wallpaperFallback.restart()
         root.lock()
