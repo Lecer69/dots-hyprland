@@ -8,12 +8,29 @@ Rectangle {
 
     signal dismissed()
     signal toggled()
+    // A press in the body, so the row can take the keyboard for Ctrl+C
+    signal selectionStarted()
 
     property var entry
     property bool expanded: false
     property bool focused: false
     // Worth a click: the body runs past two lines
     readonly property bool expandable: bodyText.truncated || root.expanded
+    readonly property string cleanedBody: (root.entry.body ?? "")
+        .replace(/<img[^>]*>/gi, "")
+        .replace(/<[^>]*>/g, "")
+        .trim()
+    // The selection, else the whole notification, for Ctrl+C
+    readonly property string copyText: bodyEdit.selectedText !== ""
+        ? bodyEdit.selectedText
+        : bodySelect.selectedText !== ""
+            ? bodySelect.selectedText
+            : [root.entry.summary ?? "", root.cleanedBody].filter(t => t !== "").join("\n")
+
+    onExpandedChanged: {
+        bodyEdit.deselect()
+        bodySelect.deselect()
+    }
 
     // The day too once it isn't today's
     readonly property string timeText: {
@@ -138,20 +155,121 @@ Rectangle {
             Text {
                 id: bodyText
 
-                property string cleaned: (root.entry.body ?? "")
-                    .replace(/<img[^>]*>/gi, "")
-                    .replace(/<[^>]*>/g, "")
-                    .trim()
-
-                text: cleaned
-                color: Theme.adapt("#999999")
+                text: root.cleanedBody
+                color: bodySelect.visible ? "transparent" : Theme.adapt("#999999")
                 font.pixelSize: 12
                 elide: Text.ElideRight
-                maximumLineCount: root.expanded ? 40 : 2
+                maximumLineCount: 2
                 wrapMode: Text.Wrap
                 Layout.fillWidth: true
-                visible: cleaned !== ""
+                visible: !root.expanded && root.cleanedBody !== ""
                 textFormat: Text.PlainText
+
+                // Short bodies never fold, so they can be selected right away
+                TextEdit {
+                    id: bodySelect
+
+                    anchors.fill: parent
+                    visible: !root.expanded && root.cleanedBody !== "" && !bodyText.truncated
+                    text: root.cleanedBody
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    readOnly: true
+                    activeFocusOnPress: false
+                    persistentSelection: true
+                    clip: true
+                    color: Theme.adapt("#999999")
+                    selectionColor: Theme.fill("#333333")
+                    selectedTextColor: Theme.adapt("#ffffff")
+                    font.pixelSize: 12
+
+                    onVisibleChanged: if (!visible) deselect()
+
+                    MouseArea {
+                        property int anchorPos: -1
+                        property bool selecting: false
+
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        preventStealing: true
+                        onPressed: mouse => {
+                            anchorPos = bodySelect.positionAt(mouse.x, mouse.y)
+                            selecting = false
+                            bodySelect.deselect()
+                            root.selectionStarted()
+                        }
+                        onPositionChanged: mouse => {
+                            const pos = bodySelect.positionAt(mouse.x, mouse.y)
+                            if (!selecting && pos === anchorPos)
+                                return
+                            selecting = true
+                            bodySelect.select(anchorPos, pos)
+                        }
+                        onDoubleClicked: mouse => {
+                            bodySelect.cursorPosition = bodySelect.positionAt(mouse.x, mouse.y)
+                            bodySelect.selectWord()
+                            selecting = true
+                        }
+                    }
+                }
+            }
+
+            // Open, the body scrolls in a bounded box and a drag selects instead of scrolling
+            Flickable {
+                id: bodyScroll
+
+                visible: root.expanded && root.cleanedBody !== ""
+                Layout.fillWidth: true
+                Layout.preferredHeight: Math.min(bodyEdit.contentHeight, 200)
+                contentWidth: width
+                contentHeight: bodyEdit.contentHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                TextEdit {
+                    id: bodyEdit
+
+                    width: bodyScroll.width
+                    text: root.cleanedBody
+                    textFormat: TextEdit.PlainText
+                    wrapMode: TextEdit.Wrap
+                    readOnly: true
+                    activeFocusOnPress: false
+                    persistentSelection: true
+                    color: Theme.adapt("#999999")
+                    selectionColor: Theme.fill("#333333")
+                    selectedTextColor: Theme.adapt("#ffffff")
+                    font.pixelSize: 12
+
+                    onVisibleChanged: if (!visible) deselect()
+
+                    MouseArea {
+                        property int anchorPos: -1
+                        property bool selecting: false
+
+                        anchors.fill: parent
+                        cursorShape: Qt.IBeamCursor
+                        preventStealing: true
+                        onPressed: mouse => {
+                            anchorPos = bodyEdit.positionAt(mouse.x, mouse.y)
+                            selecting = false
+                            bodyEdit.deselect()
+                            root.selectionStarted()
+                        }
+                        onPositionChanged: mouse => {
+                            const pos = bodyEdit.positionAt(mouse.x, mouse.y)
+                            if (!selecting && pos === anchorPos)
+                                return
+                            selecting = true
+                            bodyEdit.select(anchorPos, pos)
+                        }
+                        onDoubleClicked: mouse => {
+                            bodyEdit.cursorPosition = bodyEdit.positionAt(mouse.x, mouse.y)
+                            bodyEdit.selectWord()
+                            selecting = true
+                        }
+                    }
+                }
             }
         }
 

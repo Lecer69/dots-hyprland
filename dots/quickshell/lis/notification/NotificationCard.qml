@@ -185,6 +185,9 @@ Item {
         }
 
         Text {
+            id: bodyText
+
+            readonly property int maxLines: root.full ? 2 : 1
             property string cleaned: (root.notification?.body ?? "")
                 .replace(/<img[^>]*>/gi, "")
                 .replace(/<[^>]*>/g, "")
@@ -195,8 +198,10 @@ Item {
             color: Theme.adapt("#999999")
             font.pixelSize: 12
             Layout.fillWidth: true
+            // Ends where the first row's close button starts
+            Layout.rightMargin: root.first ? 28 : 0
             wrapMode: Text.Wrap
-            maximumLineCount: root.full ? 2 : 1
+            maximumLineCount: maxLines
             elide: Text.ElideRight
             textFormat: Text.PlainText
         }
@@ -208,20 +213,23 @@ Item {
             visible: root.full && (root.buttonActions.length > 0 || root.canReply) && !root.replying
 
             Rectangle {
-                Layout.fillWidth: true
-                Layout.preferredWidth: 1
-                Layout.horizontalStretchFactor: 1
+                Layout.maximumWidth: content.width
+                implicitWidth: replyLabel.implicitWidth + 20
                 implicitHeight: 24
                 radius: 6
                 visible: root.canReply
                 color: replyHover.pressed ? Theme.fill("#333333") : replyHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
                 Text {
+                    id: replyLabel
+
                     anchors.centerIn: parent
+                    width: Math.max(0, Math.min(implicitWidth, parent.width - 12))
                     text: "Reply"
                     color: Theme.text
                     font.pixelSize: 11
                     font.weight: Font.Medium
+                    elide: Text.ElideRight
                 }
 
                 MouseArea {
@@ -236,16 +244,17 @@ Item {
             Repeater {
                 model: root.buttonActions.slice(0, root.canReply ? 2 : 3)
                 delegate: Rectangle {
-                    Layout.fillWidth: true
-                    Layout.preferredWidth: 1
-                    Layout.horizontalStretchFactor: 1
+                    Layout.maximumWidth: content.width
+                    implicitWidth: actionLabel.implicitWidth + 20
                     implicitHeight: 24
                     radius: 6
                     color: actionHover.pressed ? Theme.fill("#333333") : actionHover.containsMouse ? Theme.fill("#2a2a2a") : Theme.border
 
                     Text {
+                        id: actionLabel
+
                         anchors.centerIn: parent
-                        width: parent.width - 16
+                        width: Math.max(0, Math.min(implicitWidth, parent.width - 12))
                         horizontalAlignment: Text.AlignHCenter
                         text: modelData.text
                         color: Theme.text

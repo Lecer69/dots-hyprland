@@ -7,10 +7,10 @@
 #                                       is deleted then), 1 if some files
 #                                       couldn't be deleted, 3 if a cache was
 #                                       skipped because pacman or yay was
-#                                       using it
+#                                       busy
 #
 # <keep> is how many cached versions of each package pacman keeps.
-# Items: pacman coredumps (root, through cleanup-root.sh) and yay trash
+# Items: pacman debug coredumps (root, through cleanup-root.sh) and yay trash
 # thumbnails crashes (this user). No items means all of them.
 #
 # Every path is checked to be inside its item's folder before it's deleted,
@@ -27,7 +27,7 @@ mode=${1:-}
 keep=${2:-}
 shift 2 2>/dev/null
 items=("$@")
-[ ${#items[@]} -eq 0 ] && items=(pacman coredumps yay trash thumbnails crashes)
+[ ${#items[@]} -eq 0 ] && items=(pacman debug coredumps yay trash thumbnails crashes)
 
 if [[ $mode != scan && $mode != clean ]] || ! [[ $keep =~ ^[0-9]$ ]]; then
     echo "usage: cleanup.sh scan|clean <keep 0-9> [item...]" >&2
@@ -177,6 +177,23 @@ scan_pacman() {
     echo "$bytes $count"
 }
 
+# Debug symbol packages makepkg builds beside AUR ones (pkgtype=debug in
+# pacman's database), unless another package needs them. cleanup-root.sh
+# finds the same ones itself before removing them.
+scan_debug() {
+    local bytes=0 count=0 name ver desc s
+    while read -r name ver; do
+        [[ $name == *-debug ]] || continue
+        desc=/var/lib/pacman/local/$name-$ver/desc
+        grep -qx 'pkgtype=debug' "$desc" 2>/dev/null || continue
+        s=$(sed -n '/^%SIZE%$/{n;p;q}' "$desc")
+        [[ $s =~ ^[0-9]+$ ]] || s=0
+        bytes=$((bytes + s))
+        count=$((count + 1))
+    done < <(pacman -Qtt 2>/dev/null)
+    echo "$bytes $count"
+}
+
 scan_item() {
     local bytes=0 count=0 t
     while IFS= read -r -d '' t; do
@@ -209,6 +226,7 @@ if [ "$mode" = scan ]; then
     for item in "${items[@]}"; do
         case $item in
             pacman) read -r bytes count < <(scan_pacman) ;;
+            debug) read -r bytes count < <(scan_debug) ;;
             coredumps|yay|trash|thumbnails|crashes) read -r bytes count < <(scan_item "$item") ;;
             *) continue ;;
         esac
@@ -226,12 +244,12 @@ skipped=0
 root_items=()
 for item in "${items[@]}"; do
     case $item in
-        pacman)
+        pacman|debug)
             if pacman_busy; then
-                echo "cleanup: pacman is running, skipped its cache" >&2
+                echo "cleanup: pacman is running, skipped $item" >&2
                 skipped=1
             else
-                root_items+=(pacman)
+                root_items+=("$item")
             fi
             ;;
         coredumps)

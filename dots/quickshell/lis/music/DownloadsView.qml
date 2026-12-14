@@ -1,6 +1,7 @@
 pragma ComponentBehavior: Bound
 
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -9,7 +10,8 @@ import qs.music
 import qs.settings.data
 import qs.settings.components
 
-// A spotify link or a search goes through the backend's yt-dlp, into the library folder
+// A Spotify link resolves its tracks and downloads each from a YouTube upload
+// with the same title and length, or the artist's own SoundCloud upload
 ColumnLayout {
     id: root
 
@@ -142,7 +144,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: root.status !== "" ? root.status
-                    : "Spotify links use their track details to find the closest YouTube match. Best keeps its audio unchanged."
+                    : "Spotify links download from a matching YouTube upload, or the artist's own SoundCloud upload when YouTube has no exact match. Best keeps its audio unchanged."
                 elide: Text.ElideRight
                 color: Theme.textDim
                 font.pixelSize: 11
@@ -150,6 +152,34 @@ ColumnLayout {
         }
 
         Component.onCompleted: if (root.linkMode) link.forceActiveFocus()
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: 2
+        spacing: 8
+
+        Icon {
+            Layout.alignment: Qt.AlignTop
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+            source: "../icons/warning.svg"
+            sourceSize: Qt.size(32, 32)
+            fillMode: Image.PreserveAspectFit
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                colorization: 1
+                colorizationColor: Theme.adapt("#f9e2af")
+            }
+        }
+
+        Text {
+            Layout.fillWidth: true
+            text: "Results can be wrong: matching may pick another mix or recording. Check each song after it downloads."
+            color: Theme.textDim
+            font.pixelSize: 12
+            wrapMode: Text.WordWrap
+        }
     }
 
     onLinkModeChanged: if (root.linkMode) link.forceActiveFocus()
@@ -217,13 +247,17 @@ ColumnLayout {
                             }
                             if (row.job.state === "queued") return "Waiting";
                             if (row.job.state === "resolving")
-                                return (row.job.message || "").startsWith("Searching YouTube")
-                                    ? "Searching…"
-                                    : (row.job.message || "").startsWith("Finding the closest match")
-                                        ? "Matching…" : "Looking up…";
+                                return (row.job.message || "").startsWith("Finding the closest match")
+                                    ? "Matching…"
+                                    : (row.job.message || "").startsWith("Searching")
+                                        ? "Searching…" : "Looking up…";
                             if (row.job.state === "tagging") return "Tagging…";
-                            if (row.job.total > 1)
-                                return row.job.done + " / " + row.job.total + " downloaded";
+                            if (row.job.total > 1) {
+                                const saved = row.job.saved ?? 0;
+                                const failed = row.job.failed ?? 0;
+                                return saved + " / " + row.job.total + " saved"
+                                    + (failed > 0 ? " · " + failed + " failed" : "");
+                            }
                             if (row.job.progress <= 0) return "Starting…";
                             return Math.round(row.job.progress * 100) + "%";
                         }

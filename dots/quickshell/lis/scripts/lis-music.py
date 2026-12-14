@@ -20,7 +20,6 @@ import tempfile
 import threading
 import time
 import urllib.parse
-from difflib import SequenceMatcher
 
 from concurrent.futures import ThreadPoolExecutor
 
@@ -32,8 +31,8 @@ from gi.repository import GLib, GLibUnix
 RUNTIME = os.environ.get("XDG_RUNTIME_DIR") or "/tmp"
 # A distinct socket keeps a still-running daemon from an older shell reload
 # from handling jobs without the current proxy, resolver and result checks.
-SOCK_PATH = os.path.join(RUNTIME, "lis-music-v12.sock")
-MPV_PATH = os.path.join(RUNTIME, "lis-music-v12-mpv.sock")
+SOCK_PATH = os.path.join(RUNTIME, "lis-music-v13.sock")
+MPV_PATH = os.path.join(RUNTIME, "lis-music-v13-mpv.sock")
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "lis-music")
 ART_DIR = os.path.join(CACHE, "art")
 TMP_DIR = os.path.join(CACHE, "tmp")
@@ -342,22 +341,26 @@ NON_ORIGINAL_MARKERS = (
     "osu", "chiptune", "8-bit", "lullaby", "music box", "ringtone", "react", "reacts", "at home",
 )
 # How far an upload may run from the entry's own length before it's another
-# recording: a few seconds of intro/outro, but not another song.
-DURATION_SLACK = 0.06
-DURATION_LIMIT = 20.0
+# recording: a couple of seconds of intro/outro, but not another song.
+DURATION_SLACK = 0.012
+DURATION_LIMIT = 5.0
 # A concert recording usually carries its date, e.g. "As Icicles Fall (Baltimore, MD) 8/02/16"
 LIVE_DATE = re.compile(
     r"\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b"
     r"|\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.? \d{1,2}(?:st|nd|rd|th)?,? \d{2,4}\b")
-ACCEPT_SCORE = 0.65
+ACCEPT_SCORE = 0.15
 
 
 def duration_close(wanted, actual):
     """True when a file can plausibly hold the entry's own recording"""
     if not (wanted > 0 and actual > 0):
         return True
-    limit = min(DURATION_LIMIT, max(3.0, wanted * DURATION_SLACK))
+    limit = duration_limit(wanted)
     return abs(wanted - actual) <= limit
+
+
+def duration_limit(wanted):
+    return min(DURATION_LIMIT, max(2.5, wanted * DURATION_SLACK))
 
 
 def match_text(value):
@@ -365,65 +368,81 @@ def match_text(value):
     return [word for word in words if word not in MATCH_NOISE]
 
 
-def youtube_match_score(entry, candidate):
+def artist_names(entry):
+    return [part.strip() for part in re.split(r",|&", entry.get("artist") or "") if part.strip()]
+
+
+def artist_present(entry, candidate):
+    """The upload has to name the entry's artist somewhere"""
+    names = artist_names(entry)
+    if not names:
+        return True
+    text = normalized_name((candidate.get("title") or "") + " "
+                           + (candidate.get("channel") or candidate.get("uploader") or ""))
+    return any(key and key in text for key in (normalized_name(name) for name in names))
+
+
+def upload_authority(entry, candidate):
+    """How official the upload is; only used to rank candidates that pass the checks"""
+    channel = (candidate.get("channel") or candidate.get("uploader") or "").strip()
+    if channel.casefold().endswith("- topic"):
+        return 3
+    text = normalized_name(channel)
+    if any(key and key == text for key in (normalized_name(name) for name in artist_names(entry))):
+        return 2
+    if candidate.get("channel_is_verified"):
+        return 1
+    return 0
+
+
+def match_score(entry, candidate):
     """How likely the candidate is the entry's own recording; None when it can't be."""
     title = entry.get("title") or ""
-    artist = entry.get("artist") or ""
-    wanted_title = match_text(title)
-    wanted_set = set(wanted_title)
-    if not wanted_title:
+    wanted = match_text(title)
+    if not wanted:
         return None
-    wanted_artist = set(match_text(artist))
-    candidate_name = candidate.get("title") or ""
-    candidate_title = match_text(candidate_name)
-    channel = " ".join(part for part in (candidate.get("channel") or "",
-                                         candidate.get("uploader") or "") if part)
-    title_without_artist = [word for word in candidate_title if word not in wanted_artist]
-    title_ratio = SequenceMatcher(None, " ".join(wanted_title),
-                                   " ".join(title_without_artist or candidate_title)).ratio()
-    title_overlap = len(wanted_set & set(title_without_artist or candidate_title)) / len(wanted_set)
-    title_score = max(title_ratio, title_overlap)
-    if title_score < 0.55:
+    name = candidate.get("title") or ""
+    artist_words = set(match_text(entry.get("artist") or ""))
+    words = [word for word in match_text(name) if word not in artist_words]
+    # Every word of the entry's title has to be in the upload, so an album
+    # version can't stand in for a remix or a remaster.
+    if not set(wanted) <= set(words):
+        if normalized_name(title) not in normalized_name(name):
+            return None
+    if not artist_present(entry, candidate):
         return None
 
     # Only the title and the channel say what the upload is; a description
     # mentioning a live album says nothing about the audio in the file.
-    wanted_text = (title + " " + artist).casefold()
-    upload_text = (candidate_name + " " + channel).casefold()
+    wanted_text = (title + " " + (entry.get("artist") or "")).casefold()
+    upload_text = (name + " " + (candidate.get("channel") or candidate.get("uploader") or "")).casefold()
     for marker in NON_ORIGINAL_MARKERS:
         pattern = r"\b" + re.escape(marker) + r"\b"
         if re.search(pattern, upload_text) and not re.search(pattern, wanted_text):
             return None
-    if LIVE_DATE.search(candidate_name) and not LIVE_DATE.search(title):
+    if LIVE_DATE.search(name) and not LIVE_DATE.search(title):
         return None
-
-    candidate_words = set(candidate_title) | set(match_text(channel))
-    artist_score = len(wanted_artist & candidate_words) / len(wanted_artist) if wanted_artist else 1.0
-    if wanted_artist and len(wanted_set) <= 2 and artist_score < 0.5:
-        # A one-word title says nothing on its own, so the artist has to be there.
-        return None
-
-    score = title_score * 0.7 + artist_score * 0.3
-    if channel.strip().casefold().endswith("- topic"):
-        score += 0.08
-    elif candidate.get("channel_is_verified"):
-        score += 0.04
-    if "official audio" in candidate_name.casefold():
-        score += 0.05
-    # An obscure upload of the right length is often a phone recording of a
-    # show; the canonical rip is the one with the listeners.
-    views = candidate.get("view_count") or 0
-    if views > 0:
-        score += 0.12 * min(1.0, math.log10(1 + views) / 7.0)
 
     wanted_duration = entry.get("duration") or 0
     candidate_duration = candidate.get("duration") or 0
     if not duration_close(wanted_duration, candidate_duration):
         return None
+    score = upload_authority(entry, candidate) * 0.2
     if wanted_duration > 0 and candidate_duration > 0:
-        limit = min(DURATION_LIMIT, max(3.0, wanted_duration * DURATION_SLACK))
-        score += 0.12 * (1 - abs(wanted_duration - candidate_duration) / limit)
+        limit = duration_limit(wanted_duration)
+        score += 0.6 * (1 - abs(wanted_duration - candidate_duration) / limit)
+    views = candidate.get("view_count") or 0
+    if views > 0:
+        score += 0.1 * min(1.0, math.log10(1 + views) / 7.0)
     return score
+
+
+def soundcloud_own_upload(entry, candidate):
+    """True when the SoundCloud uploader is the entry's artist, not a reupload"""
+    uploader = normalized_name(candidate.get("uploader") or candidate.get("channel") or "")
+    if not uploader:
+        return False
+    return any(uploader == normalized_name(name) for name in artist_names(entry))
 
 
 def existing_library_track(tracks, entry):
@@ -1458,6 +1477,8 @@ class Daemon:
             "progress": 0,
             "message": "Waiting for a download slot",
             "done": 0,
+            "saved": 0,
+            "failed": 0,
             "total": 1,
             "files": [],
         }
@@ -1550,6 +1571,7 @@ class Daemon:
             if job.get("cancel"):
                 return
             self.update_job(job, state="resolving", done=position, progress=0,
+                            saved=saved, failed=failed,
                             message="Finding the closest match: " + entry["title"])
             path = existing_library_track(job.get("library_tracks", []), entry)
             if not path:
@@ -1557,6 +1579,7 @@ class Daemon:
             if path:
                 skipped += 1
                 self.update_job(job, state="downloading", done=position + 1, progress=1,
+                                saved=saved, failed=failed,
                                 message="Already in library: " + entry["title"])
             else:
                 path = self.download_one(job, entry, browser if job.get("youtube_login") else None)
@@ -1589,72 +1612,81 @@ class Daemon:
         self.update_job(job, state=state, progress=1, done=saved, files=saved_files,
                         tracks=saved_tracks, message=message)
 
-    def find_youtube_matches(self, job, entry, browser=None, limit=3):
-        """The uploads most likely to hold the entry's own audio, best first"""
-        query = entry.get("query") or (entry["artist"] + " " + entry["title"]).strip()
-        if "official" not in query.casefold():
-            query += " official audio"
-        args_base = [YTDLP, "--dump-single-json", "--flat-playlist", "--skip-download",
-                     "--no-warnings", "--playlist-end", "20"]
+    def search_tracks(self, job, search, query, browser=None, limit=20):
+        """Results from a yt-dlp site search, [] when none of the routes work"""
+        args = [YTDLP, "--dump-single-json", "--flat-playlist", "--skip-download",
+                "--no-warnings", "--playlist-end", str(limit)]
         if browser:
             browser_name, profile = browser
-            browser_arg = browser_name + (":" + profile if profile else "")
-            args_base += ["--cookies-from-browser", browser_arg]
-
-        queries = [query, (entry["artist"] + " " + entry["title"]).strip()]
-        seen_queries = set()
-        candidates = []
-        for search in queries:
-            if not search or search.casefold() in seen_queries:
+            args += ["--cookies-from-browser", browser_name + (":" + profile if profile else "")]
+        for proxy in routes(job.get("proxy")):
+            if job.get("cancel"):
+                return []
+            attempt = list(args)
+            attempt += ["--proxy", proxy] if proxy else ["--no-proxy"]
+            attempt.append(search + ":" + query)
+            process = subprocess.Popen(attempt, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                       stdin=subprocess.DEVNULL, start_new_session=True)
+            process._lis_process_group = True
+            self._job_process_hook(job)(process, True)
+            stdout, _ = process.communicate()
+            self._job_process_hook(job)(process, False)
+            if job.get("cancel"):
+                return []
+            if process.returncode != 0:
                 continue
-            seen_queries.add(search.casefold())
-            self.update_job(job, state="resolving", progress=0,
-                            message="Searching YouTube for: " + search)
-            for proxy in routes(job.get("proxy")):
-                if job.get("cancel"):
-                    return []
-                args = list(args_base)
-                args += ["--proxy", proxy] if proxy else ["--no-proxy"]
-                args.append("ytsearch20:" + search)
-                process = subprocess.Popen(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                           stdin=subprocess.DEVNULL, start_new_session=True)
-                process._lis_process_group = True
-                self._job_process_hook(job)(process, True)
-                stdout, _ = process.communicate()
-                self._job_process_hook(job)(process, False)
-                if job.get("cancel"):
-                    return []
-                if process.returncode != 0:
-                    continue
-                try:
-                    data = json.loads(stdout or b"{}")
-                except ValueError:
-                    continue
-                found = data.get("entries") or [data]
-                candidates.extend(candidate for candidate in found
-                                  if candidate and candidate.get("title"))
-                break
-        unique = {}
-        for candidate in candidates:
-            key = candidate.get("id") or candidate.get("webpage_url") or candidate.get("url")
-            if key:
-                unique[key] = candidate
+            try:
+                data = json.loads(stdout or b"{}")
+            except ValueError:
+                continue
+            return [candidate for candidate in (data.get("entries") or [data]) if candidate]
+        return []
+
+    def find_soundcloud_matches(self, job, entry, limit=2):
+        """The artist's own SoundCloud uploads, best first"""
+        query = (entry.get("artist", "") + " " + entry["title"]).strip()
+        self.update_job(job, state="resolving", progress=0,
+                        message="Searching SoundCloud for: " + query)
         ranked = []
-        for candidate in unique.values():
-            score = youtube_match_score(entry, candidate)
+        for candidate in self.search_tracks(job, "scsearch10", query, limit=10):
+            if not soundcloud_own_upload(entry, candidate):
+                continue
+            score = match_score(entry, candidate)
             if score is None or score < ACCEPT_SCORE:
                 continue
-            url = candidate.get("webpage_url") or candidate.get("original_url") or candidate.get("url") or ""
-            if candidate.get("id") and (not url or url == candidate["id"] or url.startswith("/")):
-                url = "https://www.youtube.com/watch?v=" + candidate["id"]
+            url = candidate.get("webpage_url") or candidate.get("url") or ""
             if url:
                 ranked.append((score, url, candidate.get("title") or entry["title"]))
         ranked.sort(key=lambda match: -match[0])
-        if not ranked:
-            job["last_error"] = ("No upload of " + entry["title"]
-                                 + " matched its title and length. Nothing was downloaded.")
-            return []
         return [(url, title) for _score, url, title in ranked[:limit]]
+
+    def find_youtube_matches(self, job, entry, browser=None, limit=3):
+        """The uploads that hold the entry's own recording, best first"""
+        query = entry.get("query") or (entry["artist"] + " " + entry["title"]).strip()
+        queries = [query]
+        if "official" not in query.casefold():
+            queries.append(query + " official audio")
+        for search in dict.fromkeys(queries):
+            self.update_job(job, state="resolving", progress=0,
+                            message="Searching YouTube for: " + search)
+            ranked = []
+            for candidate in self.search_tracks(job, "ytsearch20", search, browser):
+                if not candidate.get("title"):
+                    continue
+                score = match_score(entry, candidate)
+                if score is None or score < ACCEPT_SCORE:
+                    continue
+                url = candidate.get("webpage_url") or candidate.get("original_url") or candidate.get("url") or ""
+                if candidate.get("id") and (not url or url == candidate["id"] or url.startswith("/")):
+                    url = "https://www.youtube.com/watch?v=" + candidate["id"]
+                if url:
+                    ranked.append((score, url, candidate.get("title") or entry["title"]))
+            ranked.sort(key=lambda match: -match[0])
+            if ranked:
+                return [(url, title) for _score, url, title in ranked[:limit]]
+        job["last_error"] = ("No upload of " + entry["title"]
+                             + " matched its title and length. Nothing was downloaded.")
+        return []
 
     def fetch_audio(self, job, entry, source_url, work, browser=None):
         target = os.path.join(work, "audio.%(ext)s")
@@ -1705,39 +1737,45 @@ class Daemon:
                 job["last_error"] = last_error
         return None
 
+    def try_matches(self, job, entry, matches, work, browser=None):
+        wanted = float(entry.get("duration") or 0)
+        for source_url, label in matches:
+            if job.get("cancel"):
+                return None
+            for name in os.listdir(work):
+                try:
+                    os.unlink(os.path.join(work, name))
+                except OSError:
+                    pass
+            self.update_job(job, state="downloading", progress=0,
+                            message="Downloading: " + label)
+            candidate = self.fetch_audio(job, entry, source_url, work, browser)
+            if candidate is None:
+                continue
+            length = audio_duration(candidate)
+            if not duration_close(wanted, length):
+                # The title matched but the audio is another take or another
+                # song, so it is worth trying the next candidate.
+                log("rejected", label, "length", round(length, 1), "wanted", wanted)
+                job["last_error"] = ("The matching upload of " + entry["title"]
+                                     + " was the wrong length. Nothing was saved.")
+                continue
+            return candidate
+        return None
+
     def download_one(self, job, entry, browser=None):
         os.makedirs(TMP_DIR, exist_ok=True)
         work = tempfile.mkdtemp(dir=TMP_DIR)
         try:
-            matches = self.find_youtube_matches(job, entry, browser)
-            if not matches or job.get("cancel"):
-                return None
-            wanted = float(entry.get("duration") or 0)
-            source = None
-            for source_url, label in matches:
-                if job.get("cancel"):
-                    return None
-                self.update_job(job, state="downloading", progress=0,
-                                message="Downloading: " + label)
-                candidate = self.fetch_audio(job, entry, source_url, work, browser)
-                if candidate is None:
-                    continue
-                length = audio_duration(candidate)
-                if not duration_close(wanted, length):
-                    # The title matched but the audio is another take or another
-                    # song, so it is worth trying the next candidate.
-                    log("rejected", label, "length", round(length, 1), "wanted", wanted)
-                    job["last_error"] = ("The matching upload of " + entry["title"]
-                                         + " was the wrong length. Nothing was saved.")
-                    for name in os.listdir(work):
-                        try:
-                            os.unlink(os.path.join(work, name))
-                        except OSError:
-                            pass
-                    continue
-                source = candidate
-                break
-            if source is None:
+            source = self.try_matches(job, entry, self.find_youtube_matches(job, entry, browser),
+                                      work, browser)
+            youtube_error = job.get("last_error") or ""
+            if source is None and entry.get("spotify") and not job.get("cancel"):
+                job["last_error"] = ""
+                source = self.try_matches(job, entry, self.find_soundcloud_matches(job, entry), work)
+                if source is None and not job.get("last_error"):
+                    job["last_error"] = youtube_error
+            if source is None or job.get("cancel"):
                 return None
             extension = os.path.splitext(source)[1].lower()
             self.update_job(job, state="tagging", progress=1, message="Tagging audio and artwork")
@@ -1817,6 +1855,10 @@ class Daemon:
 # ---------------------------------------------------------------- spotify
 
 
+class LinkError(Exception):
+    """A link whose page could not be read at all"""
+
+
 def resolve(text, proxy=None, spotify_browser=None, process_hook=None, cancelled=None):
     """Search text, or the tracks a Spotify link holds"""
     text = (text or "").strip()
@@ -1828,17 +1870,38 @@ def resolve(text, proxy=None, spotify_browser=None, process_hook=None, cancelled
     kind, spotify_id = match.group(1), match.group(2)
     cookie_header = ""
     if spotify_browser:
-        cookie_header = browser_cookie_header(spotify_browser, "spotify.com")
-    body = fetch("https://open.spotify.com/embed/" + kind + "/" + spotify_id,
-                 preferred_proxy=proxy, cookie_header=cookie_header,
-                 process_hook=process_hook, cancelled=cancelled)
-    entity = spotify_entity(body)
+        try:
+            cookie_header = browser_cookie_header(spotify_browser, "spotify.com")
+        except Exception as error:  # noqa: BLE001 - a locked cookie store must not end the job
+            log("can't read Spotify cookies:", error)
+    page_url = "https://open.spotify.com/embed/" + kind + "/" + spotify_id
+
+    def read_entity(use_cookies):
+        page = fetch(page_url, preferred_proxy=proxy,
+                     cookie_header=cookie_header if use_cookies else "",
+                     process_hook=process_hook, cancelled=cancelled)
+        return page, spotify_entity(page)
+
+    # The embed page comes back without its bootstrap now and then, so a
+    # failure is worth a couple more tries, the last ones without the login
+    # cookies, before the link counts as unreadable.
+    entity = None
+    body = b""
+    for attempt in range(3):
+        if attempt:
+            if cancelled and cancelled():
+                return []
+            time.sleep(1.5)
+        body, entity = read_entity(bool(cookie_header) and attempt == 0)
+        if entity is not None:
+            break
     if entity is None:
+        log("unreadable Spotify page:", len(body or b""), "bytes")
         # Spotify changes its page bootstrap regularly. Its oEmbed endpoint is
         # a smaller fallback for a single track and still provides a searchable
         # title when the embedded page no longer has the old NEXT_DATA shape.
         if kind != "track":
-            return []
+            raise LinkError("Could not read the Spotify link. Check the download proxy and try again.")
         oembed = fetch("https://open.spotify.com/oembed?url=https%3A%2F%2Fopen.spotify.com%2Ftrack%2F" + spotify_id,
                        preferred_proxy=proxy, cookie_header=cookie_header,
                        process_hook=process_hook, cancelled=cancelled)
@@ -1854,8 +1917,8 @@ def resolve(text, proxy=None, spotify_browser=None, process_hook=None, cancelled
                 title = html.unescape(iframe.group(1)).strip()
         artist = (data.get("author_name") or "").strip()
         if not title:
-            return []
-        return [{"title": title, "artist": artist, "album": "", "year": "",
+            raise LinkError("Could not read the Spotify link. Check the download proxy and try again.")
+        return [{"title": title, "artist": artist, "album": "", "year": "", "spotify": True,
                  "art": data.get("thumbnail_url") or itunes_art(title, artist)}]
     cover = spotify_art(entity)
     if kind == "track" or entity.get("type") == "track":
@@ -1867,6 +1930,7 @@ def resolve(text, proxy=None, spotify_browser=None, process_hook=None, cancelled
             "title": title,
             "artist": artists,
             "album": "",
+            "spotify": True,
             "year": ((entity.get("releaseDate") or {}).get("isoString") or "")[:4],
             "duration": spotify_duration_seconds(entity.get("duration")),
             "art": cover,
@@ -1890,6 +1954,7 @@ def resolve(text, proxy=None, spotify_browser=None, process_hook=None, cancelled
             "title": entry.get("title") or "",
             "artist": artist,
             "album": album,
+            "spotify": True,
             "year": ((entry.get("releaseDate") or {}).get("isoString") or "")[:4],
             "duration": spotify_duration_seconds(entry.get("duration")),
             # A playlist's artwork belongs to the playlist. Use the album

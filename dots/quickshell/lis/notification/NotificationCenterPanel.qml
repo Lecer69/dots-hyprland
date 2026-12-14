@@ -189,6 +189,14 @@ Rectangle {
                     Keys.onReturnPressed: root.activate(row.modelData)
                     Keys.onEnterPressed: root.activate(row.modelData)
                     Keys.onSpacePressed: root.activate(row.modelData)
+                    Keys.onPressed: event => {
+                        if (!event.matches(StandardKey.Copy))
+                            return
+                        const text = loader.item?.copyText ?? ""
+                        if (text !== "")
+                            Quickshell.execDetached(["wl-copy", "--", text])
+                        event.accepted = true
+                    }
 
                     Loader {
                         id: loader
@@ -253,6 +261,7 @@ Rectangle {
                             focused: row.activeFocus
                             onDismissed: root.remove(row.modelData)
                             onToggled: root.activate(row.modelData)
+                            onSelectionStarted: row.forceActiveFocus()
                         }
                     }
 

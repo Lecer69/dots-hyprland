@@ -16,7 +16,8 @@ PanelWindow {
     color: "transparent"
 
     WlrLayershell.namespace: "quickshell:launcher"
-    WlrLayershell.layer: WlrLayer.Top
+    // Same layer as the panels, so it covers the one it opens over
+    WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
     anchors {

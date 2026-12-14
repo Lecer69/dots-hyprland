@@ -14,7 +14,7 @@ Singleton {
     readonly property string script: Quickshell.shellPath("scripts/lis-music.py")
     // Version the endpoint so a daemon left running by an earlier shell reload
     // cannot keep handling downloads with old proxy or success-reporting logic.
-    readonly property string socketPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/lis-music-v12.sock"
+    readonly property string socketPath: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp") + "/lis-music-v13.sock"
     readonly property string libraryPath: Quickshell.env("HOME") + "/.config/lis/music-library.json"
 
     // The queue as given to the backend: { path, title, artist, album, duration, art }
