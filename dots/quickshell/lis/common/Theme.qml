@@ -10,10 +10,15 @@ Singleton {
 
     readonly property bool light: SettingsData.s.general.lightMode ?? false
 
-    // Over the panel wallpaper, fills are see-through
-    readonly property bool clear: SettingsData.s.general.panelWallpaper ?? false
+    // Over the panel wallpaper or a transparent panel, fills are see-through
+    readonly property int panelTransparencyPercent: Math.max(0, Math.min(90, SettingsData.s.general.panelTransparencyPercent ?? 20))
+    readonly property bool panelTransparent: !(SettingsData.s.general.panelWallpaper ?? false)
+        && (SettingsData.s.general.panelTransparency ?? false) && root.panelTransparencyPercent > 0
+    readonly property bool clear: (SettingsData.s.general.panelWallpaper ?? false) || root.panelTransparent
 
     readonly property color panel: adapt("#0f0f0f")
+    readonly property color panelSurface: root.panelTransparent
+        ? Qt.rgba(root.panel.r, root.panel.g, root.panel.b, 1 - root.panelTransparencyPercent / 100) : root.panel
     readonly property color hover: fill("#161616")
     readonly property color border: fill("#1f1f1f")
     readonly property color text: adapt("#e6e6e6")

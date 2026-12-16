@@ -377,9 +377,9 @@ PanelWindow {
                                 screen: bar.screen
                             }
 
-                            Divider { visible: sysTray.visible }
+                            Divider { visible: sysTray.visible && utilityButtons.anyShown }
 
-                            UtilityButtons { }
+                            UtilityButtons { id: utilityButtons }
 
                             Icon {
                                 visible: SettingsData.s.bar.showVpnProxy && VpnState.active

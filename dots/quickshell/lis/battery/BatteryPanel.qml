@@ -10,7 +10,7 @@ Rectangle {
     readonly property real contentHeight: header.height + 8 + content.implicitHeight + 24
 
     radius: 12
-    color: Theme.panel
+    color: Theme.panelSurface
     clip: true
     border.color: Theme.border
     border.width: 1

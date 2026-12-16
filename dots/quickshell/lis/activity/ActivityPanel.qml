@@ -8,23 +8,28 @@ import qs.common
 Rectangle {
     id: root
 
-    // WellbeingState or InternetUsageState, which keep tracking while this is closed
-    required property var tracker
+    // WellbeingState and InternetUsageState, which keep tracking while this is closed
+    required property var screenTracker
+    required property var netTracker
+    // 0 screen time, 1 internet usage
+    property int metricMode: 0
+    readonly property var tracker: metricMode === 0 ? screenTracker : netTracker
     property string title: ""
-    // Before the current app's name in the footer
-    property string currentLabel: ""
-
-    // 0 today, 1 this week
+    // 0 today, 1 this week, 2 this month
     property int viewMode: 0
     readonly property Item initialFocus: viewTabs
     property var weekDays: []
     property string selectedDayKey: ""
     property var _todaySorted: []
     property var _weekSorted: []
+    property var _monthSorted: []
     property var _daySortedCache: ({})
     property var currentList: {
         if (viewMode === 0)
             return _todaySorted;
+
+        if (viewMode === 2)
+            return _monthSorted;
 
         if (selectedDayKey === "")
             return _weekSorted;
@@ -84,6 +89,7 @@ Rectangle {
     property bool _todayDirty: true
     property bool _weekDirty: true
     property bool _daysDirty: true
+    property bool _monthDirty: true
 
     function _refreshDays() {
         if (!root.tracker._loaded)
@@ -106,32 +112,53 @@ Rectangle {
         if (root.viewMode === 0) {
             _todaySorted = _enrich(root.tracker.sortedApps(root.tracker.todayTotals()));
             _todayDirty = false;
-            _weekDirty = true; // week totals include today
+            _weekDirty = true;
             _daysDirty = true;
-        } else {
+            _monthDirty = true;
+        } else if (root.viewMode === 1) {
             _weekSorted = _enrich(root.tracker.sortedApps(root.tracker.weekTotals()));
             _weekDirty = false;
             _refreshDays();
+            _todayDirty = true;
+            _monthDirty = true;
+        } else {
+            _monthSorted = _enrich(root.tracker.sortedApps(root.tracker.monthTotals()));
+            _monthDirty = false;
+            _todayDirty = true;
+            _weekDirty = true;
+            _daysDirty = true;
         }
+    }
+
+    function _refreshCurrent() {
+        if (!root.tracker._loaded)
+            return ;
+
+        if (root.viewMode === 0 && _todayDirty)
+            _refresh();
+        else if (root.viewMode === 1 && (_weekDirty || _daysDirty))
+            _refresh();
+        else if (root.viewMode === 2 && _monthDirty)
+            _refresh();
+    }
+
+    onMetricModeChanged: {
+        selectedDayKey = "";
+        _todayDirty = _weekDirty = _daysDirty = _monthDirty = true;
+        if (visible)
+            _refreshCurrent();
     }
 
     onViewModeChanged: {
-        if (viewMode === 0 && _todayDirty)
-            _refresh();
-        else if (viewMode === 1) {
+        if (viewMode === 1)
             selectedDayKey = "";
-            if (_weekDirty || _daysDirty)
-                _refresh();
-        }
+        if (visible)
+            _refreshCurrent();
     }
 
     onVisibleChanged: {
-        if (visible && root.tracker._loaded) {
-            if (viewMode === 0 && _todayDirty)
-                _refresh();
-            else if (viewMode === 1 && (_weekDirty || _daysDirty))
-                _refresh();
-        }
+        if (visible)
+            _refreshCurrent();
     }
 
     function _guessIcon(appClass) {
@@ -148,7 +175,7 @@ Rectangle {
     }
 
     radius: 12
-    color: Theme.panel
+    color: Theme.panelSurface
     clip: true
     border.color: Theme.border
     border.width: 1
@@ -160,7 +187,7 @@ Rectangle {
             if (root.visible)
                 root._refresh();
             else
-                root._todayDirty = root._weekDirty = root._daysDirty = true; // rebuilt on next show
+                root._todayDirty = root._weekDirty = root._daysDirty = root._monthDirty = true; // rebuilt on next show
         }
 
         target: root.tracker._ticker
@@ -223,16 +250,54 @@ Rectangle {
         spacing: 14
 
         Row {
+            id: metricTabs
+
+            spacing: 4
+            activeFocusOnTab: true
+            Keys.onLeftPressed: root.metricMode = Math.max(0, root.metricMode - 1)
+            Keys.onRightPressed: root.metricMode = Math.min(1, root.metricMode + 1)
+
+            Repeater {
+                model: ["Screen Time", "Internet"]
+
+                Rectangle {
+                    width: metricLabel.implicitWidth + 20
+                    height: 28
+                    radius: 6
+                    color: root.metricMode === index ? (metricTabs.activeFocus ? Theme.fill("#333333") : Theme.fill("#262626")) : "transparent"
+
+                    Text {
+                        id: metricLabel
+
+                        anchors.centerIn: parent
+                        text: modelData
+                        font.pixelSize: 12
+                        color: root.metricMode === index ? Theme.adapt("#ffffff")
+                             : metricMa.containsMouse ? Theme.adapt("#cccccc") : Theme.adapt("#808080")
+                    }
+
+                    MouseArea {
+                        id: metricMa
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.metricMode = index
+                    }
+                }
+            }
+        }
+
+        Row {
             id: viewTabs
 
             spacing: 4
-
             activeFocusOnTab: true
-            Keys.onLeftPressed: root.viewMode = 0
-            Keys.onRightPressed: root.viewMode = 1
+            Keys.onLeftPressed: root.viewMode = Math.max(0, root.viewMode - 1)
+            Keys.onRightPressed: root.viewMode = Math.min(2, root.viewMode + 1)
 
             Repeater {
-                model: ["Today", "This Week"]
+                model: ["Today", "This Week", "This Month"]
 
                 Rectangle {
                     width: tabLabel.implicitWidth + 20
@@ -334,6 +399,9 @@ Rectangle {
                 text: {
                     if (viewMode === 0)
                         return Qt.formatDate(new Date(), "dddd, MMMM d");
+
+                    if (viewMode === 2)
+                        return Qt.formatDate(new Date(), "MMMM yyyy");
 
                     if (selectedDayKey === "")
                         return "Past 7 days";
@@ -458,7 +526,7 @@ Rectangle {
                 }
 
                 Text {
-                    text: root.currentLabel
+                    text: root.metricMode === 0 ? "Now: " : "Latest: "
                     color: Theme.textDim
                     font.pixelSize: 12
                 }

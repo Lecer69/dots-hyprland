@@ -6,7 +6,10 @@ PanelHost {
     name: "notificationCenter"
     description: "Toggles the notification center panel"
 
-    onPanelShownChanged: if (panelShown) item.showNewest()
+    onPanelShownChanged: if (panelShown) {
+        NotificationHistory.markRead();
+        item.showNewest();
+    }
 
     NotificationCenterPanel {
         anchors.centerIn: parent

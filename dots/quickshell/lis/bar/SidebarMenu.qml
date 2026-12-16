@@ -2,82 +2,17 @@ import QtQuick
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Hyprland
-import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Io
 import qs.common
-import qs.settings.data
+import qs.notification
 
-// Right-edge sidebar; items without a section are pinned to the bottom
+// Right-edge sidebar: quick settings, notifications, compact calendar and pinned panels
 Scope {
     id: root
 
     property list<QtObject> items: [
         QtObject {
-            property string section: "Organize"
-            property string label: "Calendar"
-            property string icon: "../icons/calendar.svg"
-            property var action: () => {
-                return calendarWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Organize"
-            property string label: "To-Do"
-            property string icon: "../icons/todo.svg"
-            property var action: () => {
-                return todoWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Organize"
-            property string label: "Goals"
-            property string icon: "../icons/goals.svg"
-            property var action: () => {
-                return goalsWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Organize"
-            property string label: "Notes"
-            property string icon: "../icons/notes.svg"
-            property var action: () => {
-                return notesWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Organize"
-            property string label: "Reminders"
-            property string icon: "../icons/calendar.svg"
-            property var action: () => {
-                return reminderWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Activity"
-            property string label: "Notification Center"
-            property string icon: "../icons/notification.svg"
-            property var action: () => {
-                return notificationCenterWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Activity"
-            property string label: "Wellbeing"
-            property string icon: "../icons/wellbeing.svg"
-            property var action: () => {
-                return wellbeingWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Activity"
-            property string label: "Internet Usage"
-            property string icon: "../icons/data.svg"
-            property var action: () => {
-                return internetUsageWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "Devices"
             property string label: "Audio"
             property string icon: "../icons/speaker-high.svg"
             property var action: () => {
@@ -85,7 +20,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "Devices"
             property string label: "Bluetooth"
             property string icon: "../icons/bluetooth.svg"
             property var action: () => {
@@ -93,7 +27,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "Devices"
             property string label: "Network"
             property string icon: "../icons/wifi.svg"
             property var action: () => {
@@ -101,7 +34,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "Devices"
             property string label: "Displays"
             property string icon: "../icons/monitor.svg"
             property var action: () => {
@@ -109,7 +41,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "Devices"
             property string label: "Color Settings"
             property string icon: "../icons/color.svg"
             property var action: () => {
@@ -117,7 +48,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "System"
             property string label: "Task Manager"
             property string icon: "../icons/taskmanager.svg"
             property var action: () => {
@@ -125,15 +55,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "System"
-            property string label: "Battery & Power"
-            property string icon: "../icons/battery.svg"
-            property var action: () => {
-                return batteryWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string section: "System"
             property string label: "Hyprland"
             property string icon: "../icons/file-code.svg"
             property var action: () => {
@@ -141,7 +62,6 @@ Scope {
             }
         },
         QtObject {
-            property string section: "System"
             property string label: "Settings"
             property string icon: "../icons/settings.svg"
             property var action: () => {
@@ -160,61 +80,46 @@ Scope {
     property var targetScreen: null
     property bool isOpen: false
     readonly property var screen: root.targetScreen ?? Quickshell.screens[0]
+    readonly property var pinnedItems: root.items
 
-    readonly property var sections: {
-        const seen = []
-        for (let i = 0; i < root.items.length; i++) {
-            const section = root.items[i].section ?? ""
-            if (section !== "" && !seen.includes(section)) seen.push(section)
-        }
-        return seen
-    }
-
-    function itemsIn(section): var {
-        const out = []
-        for (let i = 0; i < root.items.length; i++) {
-            if ((root.items[i].section ?? "") === section) out.push(root.items[i])
-        }
-        return out
-    }
-
-    readonly property var menuItems: {
-        let out = []
-        for (let i = 0; i < root.sections.length; i++) out = out.concat(root.itemsIn(root.sections[i]))
-        return out.concat(root.itemsIn(""))
-    }
-
-    property string query: ""
-    readonly property bool searching: root.query.trim() !== ""
-    // The sidebar's own buttons, found the way the settings search finds settings
-    readonly property var results: {
-        if (!root.searching) return []
-        const panels = root.menuItems.map(item => ({
-            label: item.label,
-            place: item.section ?? "",
-            icon: item.icon,
-            action: item.action,
-            name: item.label.toLowerCase(),
-            text: (item.label + " " + (item.section ?? "")).toLowerCase()
-        }))
-        return SettingsIndex.search(panels, root.query)
-    }
-
-    // Display order, which is also the arrow keys' order
-    readonly property var shownItems: root.searching ? root.results : root.menuItems
     // -1 for none
     property int current: -1
+    property int lastPinnedIndex: -1
+    onCurrentChanged: if (root.current >= 0) root.lastPinnedIndex = root.current
+
+    property real now: Date.now()
+    readonly property var recentNotifications: {
+        const cutoff = root.now - 10 * 60 * 1000
+        return NotificationHistory.entries.filter(e => (e.timestamp ?? 0) >= cutoff)
+    }
+
+    Timer {
+        interval: 10000
+        repeat: true
+        running: root.isOpen
+        onTriggered: root.now = Date.now()
+    }
+
+    Timer {
+        id: pinnedHoverTimer
+
+        property int shownIndex: -1
+
+        interval: 200
+        onTriggered: {
+            if (root.current === pinnedHoverTimer.shownIndex)
+                root.current = -1;
+            pinnedHoverTimer.shownIndex = -1;
+        }
+    }
 
     onIsOpenChanged: {
         root.current = -1
-        if (!root.isOpen) search.text = ""
+        root.now = Date.now()
     }
-    // The first result is the one Enter opens
-    onResultsChanged: root.current = root.searching && root.results.length > 0 ? 0 : -1
 
-    // The first press starts at the top (Down) or the bottom (Up)
-    function moveCurrent(step): void {
-        const count = root.shownItems.length
+    function movePinned(step: int): void {
+        const count = root.pinnedItems.length
         if (count === 0) return
         root.current = root.current < 0
             ? (step > 0 ? 0 : count - 1)
@@ -227,8 +132,8 @@ Scope {
     }
 
     function activateCurrent(): void {
-        if (root.current >= 0 && root.current < root.shownItems.length)
-            root.activate(root.shownItems[root.current])
+        if (root.current >= 0 && root.current < root.pinnedItems.length)
+            root.activate(root.pinnedItems[root.current])
     }
 
     function focusedScreen(): var {
@@ -290,7 +195,7 @@ Scope {
         screen: root.screen
         visible: root.isOpen
         color: "transparent"
-        implicitWidth: 280
+        implicitWidth: 340
         exclusiveZone: 0
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: keyboard.mode
@@ -319,264 +224,345 @@ Scope {
             onActivated: root.isOpen = false
         }
 
-        Rectangle {
+        Item {
             id: sidebarPanel
 
             anchors.fill: parent
-            radius: 12
-            color: Theme.panel
-            border.color: Theme.border
-            border.width: 1
-
-            PanelBackdrop {}
 
             // Keys only attach to items
             focus: true
-            Keys.onUpPressed: root.moveCurrent(-1)
-            Keys.onDownPressed: root.moveCurrent(1)
+            Keys.onLeftPressed: root.movePinned(-1)
+            Keys.onUpPressed: root.movePinned(-1)
+            Keys.onRightPressed: root.movePinned(1)
+            Keys.onDownPressed: root.movePinned(1)
             Keys.onReturnPressed: root.activateCurrent()
             Keys.onEnterPressed: root.activateCurrent()
-            // Typing starts a search
-            Keys.onPressed: event => {
-                if (event.text.trim() !== "" && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
-                    search.text += event.text
-                    search.forceActiveFocus()
-                    event.accepted = true
+
+            SidebarQuickSettings {
+                id: quickPanel
+
+                anchors {
+                    top: parent.top
+                    left: parent.left
+                    right: parent.right
                 }
-            }
-
-            Shortcut {
-                sequences: ["Ctrl+F"]
-                onActivated: search.forceActiveFocus()
-            }
-
-            Item {
-                id: header
-
-                width: parent.width
-                height: 56
-
-                Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 22
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "Menu"
-                    font.pixelSize: 15
-                    font.weight: Font.DemiBold
-                    color: Theme.adapt("#ffffff")
-                }
-
-                Text {
-                    anchors.right: parent.right
-                    anchors.rightMargin: 22
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: "✕"
-                    font.pixelSize: 12
-                    color: closeHover.containsMouse ? Theme.adapt("#dddddd") : Theme.adapt("#666666")
-
-                    MouseArea {
-                        id: closeHover
-
-                        anchors.fill: parent
-                        anchors.margins: -6
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.isOpen = false
-                    }
-                }
+                height: implicitHeight
+                screen: root.screen
+                open: root.isOpen
+                onCloseRequested: root.isOpen = false
             }
 
             Rectangle {
-                id: searchBox
+                id: notificationsPanel
 
                 anchors {
-                    top: header.bottom
+                    top: quickPanel.bottom
+                    topMargin: 8
                     left: parent.left
                     right: parent.right
-                    leftMargin: 12
-                    rightMargin: 12
                 }
-                height: 32
-                radius: 6
-                color: search.activeFocus ? Theme.border : Theme.hover
+                height: 280
+                radius: 12
+                color: Theme.panelSurface
+                border.color: Theme.border
+                border.width: 1
 
-                TextInput {
-                    id: search
+                PanelBackdrop {}
 
+                Item {
                     anchors.fill: parent
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 10
-                    verticalAlignment: TextInput.AlignVCenter
-                    color: Theme.text
-                    selectionColor: Theme.fill("#333333")
-                    selectedTextColor: Theme.adapt("#ffffff")
-                    font.pixelSize: 13
-                    clip: true
-                    selectByMouse: true
-                    activeFocusOnTab: true
-                    onTextChanged: root.query = search.text
+                    anchors.topMargin: 10
+                    anchors.bottomMargin: 10
+                    anchors.leftMargin: 12
+                    anchors.rightMargin: 12
 
-                    // Escape empties it first, then closes the sidebar
-                    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && search.text !== ""
-                    Keys.onEscapePressed: {
-                        search.text = ""
-                        sidebarPanel.forceActiveFocus()
-                    }
-                    Keys.onUpPressed: root.moveCurrent(-1)
-                    Keys.onDownPressed: root.moveCurrent(1)
-                    Keys.onReturnPressed: root.activateCurrent()
-                    Keys.onEnterPressed: root.activateCurrent()
+                    RowLayout {
+                        id: notificationsHeader
 
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: search.text.length === 0
-                        text: "Search"
-                        color: Theme.textDim
-                        font.pixelSize: 13
-                    }
-                }
-            }
-
-            ListView {
-                id: resultList
-
-                anchors {
-                    top: searchBox.bottom
-                    left: parent.left
-                    right: parent.right
-                    bottom: parent.bottom
-                    margins: 12
-                }
-                visible: root.searching
-                clip: true
-                spacing: 2
-                boundsBehavior: Flickable.StopAtBounds
-                model: root.results
-                currentIndex: root.searching ? root.current : -1
-                highlightFollowsCurrentItem: false
-                onCurrentIndexChanged: if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
-
-                delegate: SidebarResult {
-                    highlighted: root.current === index
-                    onHovered: root.current = index
-                    onClicked: root.activate(modelData)
-                }
-            }
-
-            Text {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.top: searchBox.bottom
-                anchors.topMargin: 32
-                visible: root.searching && root.results.length === 0
-                text: "Nothing found"
-                color: Theme.textDim
-                font.pixelSize: 13
-            }
-
-            ColumnLayout {
-                anchors {
-                    top: searchBox.bottom
-                    left: parent.left
-                    right: parent.right
-                    bottom: parent.bottom
-                    margins: 12
-                    topMargin: 16
-                }
-                visible: !root.searching
-                spacing: 2
-
-                Repeater {
-                    model: root.sections
-
-                    ColumnLayout {
-                        id: group
-
-                        required property string modelData
-                        required property int index
-
-                        Layout.fillWidth: true
-                        Layout.topMargin: index > 0 ? 16 : 0
+                        anchors.top: parent.top
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        height: 24
                         spacing: 2
 
                         Text {
-                            Layout.leftMargin: 10
-                            Layout.bottomMargin: 6
-                            text: group.modelData
+                            Layout.fillWidth: true
+                            Layout.leftMargin: 4
+                            text: "Recent notifications"
                             font.pixelSize: 12
                             font.weight: Font.Medium
                             color: Theme.textDim
                         }
 
-                        Repeater {
-                            model: root.itemsIn(group.modelData)
+                        SidebarIconButton {
+                            icon: "../icons/trash.svg"
+                            onClicked: NotificationHistory.clear()
+                        }
 
-                            SidebarItem {}
+                        SidebarIconButton {
+                            icon: "../icons/notification-off.svg"
+                            iconOpacity: NotificationState.dnd ? 0.5 : 1
+                            onClicked: NotificationState.toggle()
+                        }
+
+                        SidebarIconButton {
+                            icon: "../icons/notification.svg"
+                            onClicked: {
+                                root.isOpen = false;
+                                notificationCenterWindow.shown = true;
+                            }
                         }
                     }
+
+                    Flickable {
+                        id: recentFlick
+
+                        anchors.top: notificationsHeader.bottom
+                        anchors.topMargin: 8
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.bottom: parent.bottom
+                        visible: root.recentNotifications.length > 0
+                        contentWidth: width
+                        contentHeight: recentList.implicitHeight
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        flickableDirection: Flickable.VerticalFlick
+
+                        ColumnLayout {
+                            id: recentList
+
+                            width: recentFlick.width
+                            spacing: 2
+
+                            Repeater {
+                                model: root.recentNotifications
+
+                                RecentNotification {}
+                            }
+                        }
+                    }
+
+                    Text {
+                        anchors.top: notificationsHeader.bottom
+                        anchors.topMargin: 8
+                        anchors.left: parent.left
+                        anchors.leftMargin: 4
+                        visible: root.recentNotifications.length === 0
+                        text: "Nothing in the last 10 minutes"
+                        color: Theme.textDim
+                        font.pixelSize: 11
+                    }
                 }
+            }
+
+            SidebarCalendarPanel {
+                id: calendarPanel
+
+                anchors {
+                    top: notificationsPanel.bottom
+                    topMargin: 8
+                    left: parent.left
+                    right: parent.right
+                    bottom: actionsPanel.top
+                    bottomMargin: 8
+                }
+                open: root.isOpen
+                onCalendarRequested: {
+                    root.isOpen = false;
+                    calendarWindow.shown = true;
+                }
+                onRemindersRequested: {
+                    root.isOpen = false;
+                    reminderWindow.shown = true;
+                }
+            }
+
+            Rectangle {
+                id: actionsPanel
+
+                readonly property bool expanded: root.current >= 0
+
+                anchors {
+                    bottom: parent.bottom
+                    left: parent.left
+                    right: parent.right
+                }
+                height: actionsPanel.expanded ? 82 : 64
+                radius: 12
+                color: Theme.panelSurface
+                border.color: Theme.border
+                border.width: 1
+
+                Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+
+                PanelBackdrop {}
 
                 Item {
-                    Layout.fillHeight: true
-                }
+                    id: actionsContent
 
-                Repeater {
-                    model: root.itemsIn("")
+                    anchors.fill: parent
 
-                    SidebarItem {}
+                    RowLayout {
+                        id: actionsRow
+
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            bottom: parent.bottom
+                            leftMargin: 16
+                            rightMargin: 16
+                            bottomMargin: 12
+                        }
+                        spacing: 8
+
+                        Repeater {
+                            model: root.pinnedItems
+
+                            SidebarPinnedItem {
+                                readonly property int pinIndex: root.pinnedItems.indexOf(modelData)
+
+                                highlighted: root.current === pinIndex
+                                onHovered: {
+                                    pinnedHoverTimer.stop();
+                                    pinnedHoverTimer.shownIndex = -1;
+                                    root.current = pinIndex;
+                                }
+                                onUnhovered: {
+                                    if (root.current === pinIndex) {
+                                        pinnedHoverTimer.shownIndex = pinIndex;
+                                        pinnedHoverTimer.restart();
+                                    }
+                                }
+                                onClicked: root.activate(modelData)
+                            }
+                        }
+                    }
+
+                    Text {
+                        id: hoverLabel
+
+                        readonly property int shownIndex: root.current >= 0 ? root.current : root.lastPinnedIndex
+                        readonly property real labelX: {
+                            if (shownIndex < 0 || actionsRow.width <= 0) return actionsPanel.width / 2
+                            const count = root.pinnedItems.length
+                            const cell = (actionsRow.width - actionsRow.spacing * (count - 1)) / count
+                            const center = actionsRow.x + shownIndex * (cell + actionsRow.spacing) + cell / 2
+                            return Math.max(8, Math.min(actionsPanel.width - hoverLabel.width - 8, center - hoverLabel.width / 2))
+                        }
+
+                        text: shownIndex >= 0 && shownIndex < root.pinnedItems.length ? root.pinnedItems[shownIndex].label : ""
+                        color: Theme.adapt("#ffffff")
+                        font.pixelSize: 12
+                        font.weight: Font.Medium
+                        opacity: root.current >= 0 ? 1 : 0
+                        x: labelX
+                        y: actionsRow.y - height - 4
+                        textFormat: Text.PlainText
+                        elide: Text.ElideRight
+
+                        Behavior on x { NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                        Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
+                    }
                 }
             }
         }
     }
 
-    component SidebarItem: Rectangle {
-        id: entry
+    component RecentNotification: Rectangle {
+        id: notice
 
         required property var modelData
-        readonly property int shownIndex: root.shownItems.indexOf(entry.modelData)
-        readonly property bool highlighted: root.current === entry.shownIndex
+        readonly property var entry: notice.modelData
+        readonly property string cleanedBody: (notice.entry.body ?? "")
+            .replace(/<img[^>]*>/gi, "")
+            .replace(/<[^>]*>/g, "")
+            .trim()
 
         Layout.fillWidth: true
-        implicitHeight: 36
+        implicitHeight: noteRow.implicitHeight + 12
         radius: 8
-        color: area.pressed ? Theme.border : entry.highlighted ? Theme.hover : "transparent"
+        color: "transparent"
 
         RowLayout {
+            id: noteRow
+
             anchors {
                 fill: parent
-                leftMargin: 10
-                rightMargin: 10
+                leftMargin: 8
+                rightMargin: 8
+                topMargin: 6
+                bottomMargin: 6
             }
-            spacing: 12
+            spacing: 10
 
-            Icon {
-                Layout.preferredWidth: 16
-                Layout.preferredHeight: 16
-                source: entry.modelData.icon
-                sourceSize: Qt.size(16, 16)
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                opacity: entry.highlighted ? 1 : 0.6
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                Layout.preferredWidth: 28
+                Layout.preferredHeight: 28
+                radius: 14
+                color: Theme.border
+                clip: true
+
+                Image {
+                    id: noteImage
+
+                    anchors.fill: parent
+                    source: notice.entry.image ?? ""
+                    fillMode: Image.PreserveAspectCrop
+                    visible: status === Image.Ready
+                }
+
+                Image {
+                    id: noteIcon
+
+                    anchors.centerIn: parent
+                    width: 18
+                    height: 18
+                    source: noteImage.visible ? "" : (notice.entry.appIcon ?? "")
+                    fillMode: Image.PreserveAspectFit
+                    visible: status === Image.Ready
+                }
+
+                Text {
+                    anchors.centerIn: parent
+                    visible: !noteImage.visible && !noteIcon.visible
+                    text: (notice.entry.appName || "?").charAt(0).toUpperCase()
+                    color: Theme.adapt("#999999")
+                    font.pixelSize: 11
+                    font.weight: Font.DemiBold
+                }
             }
 
-            Text {
+            ColumnLayout {
                 Layout.fillWidth: true
-                text: entry.modelData.label
-                font.pixelSize: 13
-                color: entry.highlighted ? Theme.adapt("#ffffff") : Theme.text
-                elide: Text.ElideRight
+                Layout.alignment: Qt.AlignVCenter
+                spacing: 1
+
+                Text {
+                    Layout.fillWidth: true
+                    text: notice.entry.summary || notice.entry.appName || ""
+                    color: Theme.text
+                    font.pixelSize: 12
+                    font.weight: Font.Medium
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    wrapMode: Text.NoWrap
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: text !== ""
+                    text: notice.cleanedBody
+                    color: Theme.textDim
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                    maximumLineCount: 1
+                    wrapMode: Text.NoWrap
+                    textFormat: Text.PlainText
+                }
             }
-        }
-
-        MouseArea {
-            id: area
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            // Hover moves the highlight, so the keys carry on from there
-            onEntered: root.current = entry.shownIndex
-            onExited: if (root.current === entry.shownIndex) root.current = -1
-            onClicked: root.activate(entry.modelData)
         }
     }
 }

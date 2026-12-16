@@ -1,3 +1,4 @@
+import Quickshell.Hyprland
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
@@ -14,6 +15,7 @@ PanelWindow {
     property int offset: 15
 
     readonly property string barPosition: SettingsData.s.bar.position
+    property bool fullscreen: Hyprland.monitorFor(screen)?.activeWorkspace?.hasFullscreen ?? false
 
     anchors.top: barPosition === "top"
     anchors.bottom: barPosition === "bottom"
@@ -31,7 +33,7 @@ PanelWindow {
     exclusiveZone: 0
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.namespace: "quickshell:popup"
-    visible: showing
+    visible: showing && !fullscreen
 
     Rectangle {
         id: pill

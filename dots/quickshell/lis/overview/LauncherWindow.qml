@@ -15,7 +15,8 @@ PanelWindow {
     visible: isOpen || launcherCard.opacity > 0
     color: "transparent"
 
-    WlrLayershell.namespace: "quickshell:launcher"
+    // Same popup namespace as the notification card, so it gets the same blur
+    WlrLayershell.namespace: "quickshell:popup"
     // Same layer as the panels, so it covers the one it opens over
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: isOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None

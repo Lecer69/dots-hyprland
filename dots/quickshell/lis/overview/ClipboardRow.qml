@@ -49,6 +49,11 @@ Item {
 
     function launch(): void { launchAnim.restart() }
 
+    function resetLaunch(): void {
+        launchAnim.stop()
+        launchProgress = 0
+    }
+
     // Fixed per kind, so rows never resize while scrolling
     height: isImage ? 72 : 36
     // Above the highlight; a launching row above the rest

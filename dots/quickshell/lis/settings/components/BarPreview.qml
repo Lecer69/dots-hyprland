@@ -166,9 +166,9 @@ ClippingRectangle {
                         }
                     }
 
-                    Divider { visible: tray.visible }
+                    Divider { visible: tray.visible && utilityButtons.anyShown }
 
-                    UtilityButtons {}
+                    UtilityButtons { id: utilityButtons }
 
                     Divider { visible: SettingsData.s.bar.showClockAndDate }
 

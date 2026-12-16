@@ -12,6 +12,10 @@ ScrollView {
     clip: true
     contentWidth: availableWidth
 
+    function timeText(minutes: int): string {
+        return String(Math.floor(minutes / 60)).padStart(2, "0") + ":" + String(minutes % 60).padStart(2, "0");
+    }
+
     ColumnLayout {
         width: root.availableWidth
         spacing: 0
@@ -34,6 +38,25 @@ ScrollView {
             ToggleSwitch {
                 checked: SettingsData.s.general.panelWallpaper
                 onToggled: v => SettingsData.s.general.panelWallpaper = v
+            }
+        }
+        SettingRow {
+            label: "Transparency"
+            description: "Makes the panels see-through instead of the wallpaper"
+            available: !SettingsData.s.general.panelWallpaper
+            ToggleSwitch {
+                checked: SettingsData.s.general.panelTransparency
+                onToggled: v => SettingsData.s.general.panelTransparency = v
+            }
+        }
+        SettingRow {
+            label: "Transparency Percentage"
+            description: "How much of the desktop shows through the panels (20%)"
+            available: !SettingsData.s.general.panelWallpaper && SettingsData.s.general.panelTransparency
+            IntSlider {
+                from: 0; to: 90; stepSize: 5; suffix: "%"
+                value: SettingsData.s.general.panelTransparencyPercent
+                onChanged: v => SettingsData.s.general.panelTransparencyPercent = v
             }
         }
         SettingRow {
@@ -66,25 +89,6 @@ ScrollView {
                 onChanged: v => SettingsData.s.general.panelWallpaperDim = v
             }
         }
-        SettingRow {
-            label: "Panel Image Blur"
-            description: "Blurs the image behind panels"
-            available: SettingsData.s.general.panelWallpaper
-            ToggleSwitch {
-                checked: SettingsData.s.general.panelWallpaperBlur
-                onToggled: v => SettingsData.s.general.panelWallpaperBlur = v
-            }
-        }
-        SettingRow {
-            label: "Blur Strength"
-            available: SettingsData.s.general.panelWallpaper && SettingsData.s.general.panelWallpaperBlur
-            IntSlider {
-                from: 1; to: 64; stepSize: 1
-                value: SettingsData.s.general.panelWallpaperBlurRadius
-                onChanged: v => SettingsData.s.general.panelWallpaperBlurRadius = v
-            }
-        }
-
         SettingRow {
             label: "Accent Color"
             description: "Used across bar, overview, and controls"
@@ -177,6 +181,25 @@ ScrollView {
             }
         }
         SettingRow {
+            label: "Night Light Reminder"
+            description: "Notify once at the reminder time if night light is off and you're active"
+            ToggleSwitch {
+                checked: SettingsData.s.nightLight.reminder
+                onToggled: v => SettingsData.s.nightLight.reminder = v
+            }
+        }
+        SettingRow {
+            label: "Reminder Time"
+            description: "Fixed time for the reminder (21:00)"
+            available: SettingsData.s.nightLight.reminder
+            IntSlider {
+                from: 0; to: 1410; stepSize: 30
+                format: m => root.timeText(m)
+                value: SettingsData.s.nightLight.reminderTime
+                onChanged: v => SettingsData.s.nightLight.reminderTime = v
+            }
+        }
+        SettingRow {
             label: "Temperature"
             description: "Lower is warmer; 6500 K is neutral"
             FloatSlider {
@@ -243,8 +266,8 @@ ScrollView {
         SectionHeader { title: "Tracking" }
 
         SettingRow {
-            label: "Enable Digital Wellbeing"
-            description: "Track active-app usage time for the Wellbeing panel"
+            label: "Enable Screen Time"
+            description: "Track active-app screen time for the Activity panel"
             ToggleSwitch {
                 checked: SettingsData.s.tracking.wellbeingEnabled
                 onToggled: v => SettingsData.s.tracking.wellbeingEnabled = v
@@ -252,7 +275,7 @@ ScrollView {
         }
         SettingRow {
             label: "Enable Internet Usage"
-            description: "Track per-app network traffic for the Internet Usage panel"
+            description: "Track per-app network traffic for the Activity panel"
             ToggleSwitch {
                 checked: SettingsData.s.tracking.internetUsageEnabled
                 onToggled: v => SettingsData.s.tracking.internetUsageEnabled = v

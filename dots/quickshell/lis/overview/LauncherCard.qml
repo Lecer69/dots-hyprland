@@ -31,6 +31,7 @@ Rectangle {
         recentIds = RecentApps.ids
         query = initialQuery
         searchBar.setQuery(initialQuery)
+        resultsList.resetLaunch()
         Qt.callLater(resultsList.resetSelection)
     }
 
@@ -40,6 +41,7 @@ Rectangle {
         query = ""
         launching = false
         resultsList.chosen = false
+        resultsList.resetLaunch()
     }
 
     // After the results have updated
@@ -253,7 +255,7 @@ Rectangle {
 
     width: 520
     height: col.implicitHeight + 16
-    color: Theme.panel
+    color: Theme.panelSurface
     radius: 12
     border.color: Theme.border
     border.width: 1

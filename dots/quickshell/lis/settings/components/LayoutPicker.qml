@@ -22,7 +22,8 @@ ColumnLayout {
     function open(): void {
         input.text = "";
         view.contentY = 0;
-        input.forceActiveFocus();
+        // The page scrolls to the focused control, which needs its laid out position
+        Qt.callLater(() => input.forceActiveFocus());
     }
 
     spacing: 6

@@ -53,31 +53,19 @@ ScrollView {
         spacing: 0
 
         Item { height: 16 }
-        SectionHeader { title: "User" }
+        SectionHeader { title: "System" }
 
-        ValueRow { label: "Username"; value: root.info.user ?? "" }
-        ValueRow { label: "Full Name"; value: root.info.name ?? "" }
+        ValueRow {
+            label: "User"
+            value: (root.info.name ? root.info.name + " · " : "") + (root.info.user ?? "")
+        }
         ValueRow { label: "Hostname"; value: root.info.host ?? "" }
         ValueRow { label: "Shell"; value: root.info.shell ?? "" }
-
-        Item { height: 16 }
-        SectionHeader { title: "Operating System" }
-
         ValueRow { label: "Distribution"; value: root.info.os ?? "" }
-        ValueRow { label: "Kernel"; value: root.info.kernel ?? "" }
-        ValueRow { label: "Kernel Build"; value: root.info.build ?? "" }
-        ValueRow { label: "Architecture"; value: root.info.arch ?? "" }
-        ValueRow { label: "Packages"; value: root.info.packages ?? "" }
         ValueRow {
             label: "Uptime"
             value: root.info.uptime ? Format.duration(Number(root.info.uptime)) : ""
         }
-
-        Item { height: 16 }
-        SectionHeader { title: "Desktop" }
-
-        ValueRow { label: "Hyprland"; value: root.info.hyprland ?? "" }
-        ValueRow { label: "Quickshell"; value: root.info.quickshell ?? "" }
 
         Item { height: 16 }
         SectionHeader { title: "Hardware" }

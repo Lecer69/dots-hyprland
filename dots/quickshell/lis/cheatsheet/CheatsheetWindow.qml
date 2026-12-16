@@ -18,7 +18,7 @@ PanelHost {
         id: cheatsheetBackground
         anchors.centerIn: parent
         radius: 12
-        color: Theme.panel
+        color: Theme.panelSurface
         clip: true
         border.width: 1
         border.color: Theme.border
@@ -33,8 +33,8 @@ PanelHost {
         readonly property real chromeWidth: contentMargins * 2
         readonly property real chromeHeight: headerHeight + headerGap + contentMargins
 
-        width: Math.min(maxWidth, chromeWidth + keybindsPage.implicitWidth)
-        height: Math.min(maxHeight, chromeHeight + keybindsPage.implicitHeight)
+        width: maxWidth
+        height: maxHeight
 
         Item {
             id: header
@@ -72,11 +72,10 @@ PanelHost {
 
         CheatsheetPanel {
             id: keybindsPage
-            anchors.top: header.bottom
-            anchors.left: parent.left
-            anchors.margins: cheatsheetBackground.contentMargins
-            anchors.topMargin: cheatsheetBackground.headerGap
-            columnHeight: cheatsheetBackground.maxHeight - cheatsheetBackground.chromeHeight
+            x: cheatsheetBackground.contentMargins
+            y: cheatsheetBackground.headerHeight + cheatsheetBackground.headerGap
+            width: cheatsheetBackground.width - cheatsheetBackground.chromeWidth
+            height: cheatsheetBackground.height - cheatsheetBackground.chromeHeight
         }
     }
 }

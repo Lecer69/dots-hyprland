@@ -19,7 +19,7 @@ Singleton {
     property int livePreviewMaxHeight: 270
 
     property color activeBorderColor: Theme.text
-    property color backgroundColor: Theme.panel
+    property color backgroundColor: Theme.panelSurface
     property color backgroundBorderColor: Theme.border
     property color workspaceColor: Theme.hover
     property color workspaceHoverColor: Theme.border

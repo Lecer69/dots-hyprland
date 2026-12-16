@@ -309,7 +309,7 @@ hl.config({
         zoom_factor = 1,
         zoom_rigid = false,
         zoom_disable_aa = true,
-        no_hardware_cursors = 0,
+        no_hardware_cursors = false,
         hotspot_padding = 1,
     },
 
@@ -318,7 +318,7 @@ hl.config({
     },
 
     render = {
-        direct_scanout = true
+        direct_scanout = false
     },
 
     xwayland = {

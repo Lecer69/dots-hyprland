@@ -49,6 +49,7 @@ PanelWindow {
     property var hyprMonitor: Hyprland.monitorFor(root.screen)
     // hasFullscreen counts maximized windows too
     property bool fullscreen: HyprlandData.hasFullscreen(hyprMonitor?.activeWorkspace?.id ?? -1)
+    visible: !fullscreen
 
     Rectangle {
         id: strip

@@ -156,11 +156,20 @@ hl.layer_rule({ match = { namespace = "quickshell:sidebar" }, animation = "slide
 hl.layer_rule({ match = { namespace = "quickshell:leftsidebar" }, animation = "slide left"})
 hl.layer_rule({ match = { namespace = "quickshell:traymenu" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:launcher" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "quickshell:desktop" }, no_anim = true})
 -- The region screenshot's freeze (screenshot/ScreenFreeze.qml): shown at once, or the live screen shows under it
 hl.layer_rule({ match = { namespace = "quickshell:freeze" }, no_anim = true})
--- Blur behind the shell bar's pills. Only takes effect while the shell's
--- "Pill Blur" setting turns blur on (it's off above, and windows opt out)
-hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true, ignore_alpha = 0.05 })
-hl.layer_rule({ match = { namespace = "quickshell:dock" }, blur = true, ignore_alpha = 0.05, no_anim = true })
-hl.layer_rule({ match = { namespace = "quickshell:popup" }, blur = true, ignore_alpha = 0.05, no_anim = true })
+hl.layer_rule({ match = { namespace = "quickshell:dock" }, no_anim = true})
+hl.layer_rule({ match = { namespace = "quickshell:popup" }, no_anim = true})
+-- Blur behind the shell, switched on at runtime by the shell's Pill Blur and Panel Blur settings
+lis_blur_pill_rules = {
+    hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:dock" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:popup" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+}
+lis_blur_panel_rules = {
+    hl.layer_rule({ match = { namespace = "quickshell" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:cheatsheet" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:sidebar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:leftsidebar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:media" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+}

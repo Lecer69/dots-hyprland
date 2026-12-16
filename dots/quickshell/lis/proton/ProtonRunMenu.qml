@@ -93,7 +93,7 @@ Item {
         width: 340
         height: header.height + Math.min(root.choices.length, root.maxRows) * root.rowHeight + 8
         radius: 8
-        color: Theme.panel
+        color: Theme.panelSurface
         border.color: Theme.border
         border.width: 1
 

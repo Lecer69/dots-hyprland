@@ -14,6 +14,42 @@ Singleton {
     readonly property string homeDir: StandardPaths.writableLocation(StandardPaths.HomeLocation).toString().replace("file://", "")
     readonly property var s: adapter
 
+    // Default center for a screen without its own position
+    function clockPosition(name: string): var {
+        const positions = root.s.desktopClock.positions ?? ({})
+        const pos = positions[name]
+        return pos ? { x: pos.x ?? 12, y: pos.y ?? 18 } : { x: 12, y: 18 }
+    }
+
+    function setClockPosition(name: string, x: real, y: real): void {
+        const positions = Object.assign({}, root.s.desktopClock.positions ?? ({}))
+        positions[name] = {
+            x: Math.max(0, Math.min(100, Math.round(x))),
+            y: Math.max(0, Math.min(100, Math.round(y)))
+        }
+        root.s.desktopClock.positions = positions
+    }
+
+    function resetClockPosition(name: string): void {
+        const positions = Object.assign({}, root.s.desktopClock.positions ?? ({}))
+        delete positions[name]
+        root.s.desktopClock.positions = positions
+    }
+
+    function clockEnabledOn(name: string): bool {
+        return !(root.s.desktopClock.disabledMonitors ?? []).includes(name)
+    }
+
+    function setClockEnabledOn(name: string, enabled: bool): void {
+        const disabled = Array.from(root.s.desktopClock.disabledMonitors ?? [])
+        const index = disabled.indexOf(name)
+        if (!enabled && index < 0)
+            disabled.push(name)
+        else if (enabled && index >= 0)
+            disabled.splice(index, 1)
+        root.s.desktopClock.disabledMonitors = disabled
+    }
+
     property bool _ready: false
 
     FileView {
@@ -29,12 +65,15 @@ Singleton {
         }
 
         onLoaded: {
+            if (adapter.desktopClock.type !== "digital" && adapter.desktopClock.type !== "dots")
+                adapter.desktopClock.type = "digital";
             root._ready = true;
             if (!adapter.music.downloadFormatMigrated) {
                 if (adapter.music.downloadFormat === "mp3")
                     adapter.music.downloadFormat = "best";
                 adapter.music.downloadFormatMigrated = true;
             }
+            adapter.overlay.inactiveAfter = Math.max(1, Math.min(30, adapter.overlay.inactiveAfter));
         }
 
         // Only seed when there's no file; writing on other failures could lose the user's settings
@@ -68,8 +107,31 @@ Singleton {
                 property real panelWallpaperDim: 0.85
                 property bool panelWallpaperBlur: true
                 property int panelWallpaperBlurRadius: 64
+                // Shows the desktop behind panels when panelWallpaper is off
+                property bool panelTransparency: false
+                // Percent of the desktop showing through the panels
+                property int panelTransparencyPercent: 20
+                property bool panelBlur: false
                 // Minutes added to the displayed clocks only
                 property int clockOffset: 0
+            }
+
+            // Hyprland's decoration:blur; applied while the shell runs
+            property JsonObject blur: JsonObject {
+                property int size: 8
+                property int passes: 1
+                property real noise: 0.01
+                property real contrast: 0.89
+                property real brightness: 1.0
+                property real vibrancy: 0.17
+                property real vibrancyDarkness: 0.0
+                property bool xray: false
+                property bool special: false
+                property bool newOptimizations: true
+                property bool popups: false
+                property real popupsIgnoreAlpha: 0.2
+                property bool inputMethods: false
+                property real inputMethodsIgnoreAlpha: 0.2
             }
 
             // On/off, the timeout and history are in general
@@ -97,6 +159,33 @@ Singleton {
                 property real contrast: 0.9
                 property real gamma: 1.0
                 property real saturation: 0.8
+                property bool reminder: true
+                // Minutes past midnight
+                property int reminderTime: 1260
+            }
+
+            property JsonObject overlay: JsonObject {
+                property bool enabled: true
+                // Only while a fullscreen app is on the selected monitor's workspace
+                property bool fullscreenOnly: true
+                // Empty follows the first landscape monitor
+                property string monitor: ""
+                // Position in percent of the monitor
+                property int positionX: 50
+                property int positionY: 98
+                property bool showMic: true
+                property bool showMicAlways: true
+                property bool showNotifications: true
+                property bool vertical: false
+                property bool flip: false
+                property int lineWidth: 120
+                property int scale: 100
+                property real opacity: 0.9
+                // Seconds without input before it fades (1-30)
+                property int inactiveAfter: 10
+                // Percent
+                property int inactiveOpacity: 30
+                property int inactiveScale: 90
             }
 
             property JsonObject bar: JsonObject {
@@ -123,6 +212,9 @@ Singleton {
                 property bool showColorPicker: false
                 property bool showScreenshot: false
                 property bool showNightLight: false
+                property bool showMicrophone: true
+                property bool showIdleInhibit: true
+                property bool showNotification: true
                 property int workspaceNumbers: 10
                 // Screen name -> its own workspace count; others use workspaceNumbers
                 property var workspaceNumbersPerMonitor: ({})
@@ -134,6 +226,25 @@ Singleton {
                 // Behind a ⋯ button until clicked
                 property bool collapseTray: true
                 property bool workspaceIconTint: true
+            }
+
+            property JsonObject desktopClock: JsonObject {
+                property bool enabled: true
+                // digital, dots
+                property string type: "digital"
+                property bool showDate: true
+                property bool showSeconds: true
+                // Percent of the base size
+                property int scale: 100
+                // Screen name -> clock center in percent of that screen
+                property var positions: ({})
+                // Screen names where the clock is hidden
+                property var disabledMonitors: []
+            }
+
+            property JsonObject sidebar: JsonObject {
+                // Right sidebar quick settings, in order
+                property var quickButtons: ["mute", "deafen", "awake", "gamemode", "dnd", "nightlight", "colorpicker", "screenshot"]
             }
 
             property JsonObject clipboard: JsonObject {
@@ -262,6 +373,8 @@ Singleton {
                 property bool backup: true
                 // Replace ~/.config/quickshell and restart the shell
                 property bool updateShell: true
+                // Check on login and unlock and notify through notify-send
+                property bool reminder: false
             }
         }
     }

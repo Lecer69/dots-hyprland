@@ -79,7 +79,7 @@ Rectangle {
     }
 
     radius: 12
-    color: Theme.panel
+    color: Theme.panelSurface
     clip: true
     border.color: Theme.border
     border.width: 1
@@ -244,9 +244,12 @@ Rectangle {
 
             SystemPage {}
             GeneralPage {}
+            BlurPage {}
             TimeDatePage {}
+            DesktopClockPage {}
             NotificationsPage {}
             BarPage {}
+            OverlayPage {}
             DockPage {}
             LockPage {}
             IdlePage {}

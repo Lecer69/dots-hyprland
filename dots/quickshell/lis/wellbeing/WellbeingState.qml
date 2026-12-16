@@ -136,6 +136,17 @@ QtObject {
         return out;
     }
 
+    function monthTotals() {
+        var out = {};
+        var now = new Date();
+        for (var d = 1; d <= now.getDate(); d++) {
+            var key = Qt.formatDate(new Date(now.getFullYear(), now.getMonth(), d), "yyyy-MM-dd");
+            var day = key === todayKey ? todayTotals() : (history[key] || {});
+            for (var app in day) out[app] = (out[app] || 0) + day[app];
+        }
+        return out;
+    }
+
     // Totals for one day ("yyyy-MM-dd")
     function dayTotals(dayKey) {
         if (dayKey === todayKey)
@@ -222,9 +233,9 @@ QtObject {
         snap = Object.assign({}, snap);
         snap[root.todayKey] = day;
 
-        // Keep 35 days
+        // Keep two months
         var cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - 35);
+        cutoff.setDate(cutoff.getDate() - 62);
         for (var k in snap) {
             if (new Date(k) < cutoff)
                 delete snap[k];

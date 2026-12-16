@@ -9,6 +9,8 @@ Flow {
     id: root
 
     property var options: []
+    // option -> shown text, for options whose value is an id
+    property var labels: ({})
     property string value: ""
 
     signal selected(string val)
@@ -40,7 +42,7 @@ Flow {
             Text {
                 id: label
                 anchors.centerIn: parent
-                text: modelData
+                text: root.labels[modelData] ?? modelData
                 font.pixelSize: 12
                 color: active ? Theme.adapt("#ffffff")
                      : area.containsMouse ? Theme.adapt("#cccccc")

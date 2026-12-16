@@ -127,7 +127,7 @@ Item {
 
         anchors.fill: parent
         radius: root.fancy ? 14 : 12
-        color: root.fancy ? "#0c0c0c" : Theme.panel
+        color: root.fancy ? "#0c0c0c" : Theme.panelSurface
         border.width: 1
         border.color: root.fancy ? "#1affffff" : Theme.border
 

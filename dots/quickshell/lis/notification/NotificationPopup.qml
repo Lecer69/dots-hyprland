@@ -17,6 +17,7 @@ PanelWindow {
 
     // Newest last; one card per app
     property var groups: []
+    property bool fullscreen: Hyprland.monitorFor(screen)?.activeWorkspace?.hasFullscreen ?? false
 
     readonly property int notificationCount: {
         let count = 0
@@ -25,7 +26,7 @@ PanelWindow {
         return count
     }
 
-    visible: root.notificationCount > 0
+    visible: root.notificationCount > 0 && !fullscreen
     implicitWidth: root.notificationCount > 0 ? 450 : 0
     implicitHeight: root.notificationCount > 0 ? groupColumn.implicitHeight + 16 : 0
 

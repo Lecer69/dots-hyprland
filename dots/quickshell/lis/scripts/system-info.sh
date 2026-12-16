@@ -10,17 +10,8 @@ echo "shell ${SHELL##*/}"
 . /etc/os-release 2>/dev/null
 echo "os ${PRETTY_NAME:-Linux}"
 
-echo "kernel $(uname -r)"
-echo "build $(uname -v | sed 's/^#[0-9]* *//')"
-echo "arch $(uname -m)"
-
 read -r up _ < /proc/uptime
 echo "uptime $up"
-
-command -v pacman >/dev/null && echo "packages $(pacman -Qq | wc -l)"
-
-echo "hyprland $(hyprctl version 2>/dev/null | awk 'NR == 1 { print $2 }')"
-echo "quickshell $(qs --version 2>/dev/null | awk 'NR == 1 { print $2 }')"
 
 echo "cpu $(awk -F ': ' '/^model name/ { print $2; exit }' /proc/cpuinfo)"
 echo "cores $(nproc)"

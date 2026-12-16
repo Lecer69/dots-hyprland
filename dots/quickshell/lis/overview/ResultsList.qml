@@ -42,6 +42,15 @@ Item {
         listView.positionViewAtBeginning()
     }
 
+    // A kept delegate still has its icon zoomed out after the launcher closes
+    function resetLaunch() {
+        for (let i = 0; i < listView.count; i++) {
+            const item = listView.itemAtIndex(i)
+            if (item && item.resetLaunch)
+                item.resetLaunch()
+        }
+    }
+
     // wl-copy forks, so copies outlive the launcher
     function _doActivate(entry) {
         if (entry?.isMath) {

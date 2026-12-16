@@ -182,45 +182,10 @@ Item {
             SectionHeader { title: "Modules" }
 
             SettingRow {
-                label: "Show Clock And Date"
+                label: "Show Network"
                 ToggleSwitch {
-                    checked: SettingsData.s.bar.showClockAndDate
-                    onToggled: v => SettingsData.s.bar.showClockAndDate = v
-                }
-            }
-            SettingRow {
-                label: "Show Clock Only"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.showClockOnly
-                    onToggled: v => SettingsData.s.bar.showClockOnly = v
-                }
-            }
-            SettingRow {
-                label: "Show Color Picker"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.showColorPicker
-                    onToggled: v => SettingsData.s.bar.showColorPicker = v
-                }
-            }
-            SettingRow {
-                label: "Show Night Light"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.showNightLight
-                    onToggled: v => SettingsData.s.bar.showNightLight = v
-                }
-            }
-            SettingRow {
-                label: "Show Screenshot"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.showScreenshot
-                    onToggled: v => SettingsData.s.bar.showScreenshot = v
-                }
-            }
-            SettingRow {
-                label: "Show Game Mode"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.showGameMode
-                    onToggled: v => SettingsData.s.bar.showGameMode = v
+                    checked: SettingsData.s.bar.showNetwork
+                    onToggled: v => SettingsData.s.bar.showNetwork = v
                 }
             }
             SettingRow {
@@ -231,10 +196,61 @@ Item {
                 }
             }
             SettingRow {
-                label: "Show Network"
+                label: "Show Game Mode"
                 ToggleSwitch {
-                    checked: SettingsData.s.bar.showNetwork
-                    onToggled: v => SettingsData.s.bar.showNetwork = v
+                    checked: SettingsData.s.bar.showGameMode
+                    onToggled: v => SettingsData.s.bar.showGameMode = v
+                }
+            }
+            SettingRow {
+                label: "Show Clock Only"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showClockOnly
+                    onToggled: v => SettingsData.s.bar.showClockOnly = v
+                }
+            }
+            SettingRow {
+                label: "Show Microphone"
+                description: "Mic mute toggle"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showMicrophone
+                    onToggled: v => SettingsData.s.bar.showMicrophone = v
+                }
+            }
+            SettingRow {
+                label: "Show Screenshot"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showScreenshot
+                    onToggled: v => SettingsData.s.bar.showScreenshot = v
+                }
+            }
+            SettingRow {
+                label: "Show Idle Button"
+                description: "Blocks idle actions such as screen off and lock"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showIdleInhibit
+                    onToggled: v => SettingsData.s.bar.showIdleInhibit = v
+                }
+            }
+            SettingRow {
+                label: "Show Night Light"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showNightLight
+                    onToggled: v => SettingsData.s.bar.showNightLight = v
+                }
+            }
+            SettingRow {
+                label: "Show Color Picker"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showColorPicker
+                    onToggled: v => SettingsData.s.bar.showColorPicker = v
+                }
+            }
+            SettingRow {
+                label: "Show Clock And Date"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showClockAndDate
+                    onToggled: v => SettingsData.s.bar.showClockAndDate = v
                 }
             }
             SettingRow {
@@ -243,6 +259,14 @@ Item {
                 ToggleSwitch {
                     checked: SettingsData.s.bar.showVpnProxy
                     onToggled: v => SettingsData.s.bar.showVpnProxy = v
+                }
+            }
+            SettingRow {
+                label: "Show Notification Toggle"
+                description: "Do Not Disturb toggle"
+                ToggleSwitch {
+                    checked: SettingsData.s.bar.showNotification
+                    onToggled: v => SettingsData.s.bar.showNotification = v
                 }
             }
 
@@ -280,14 +304,6 @@ Item {
                         if (Theme.light) SettingsData.s.bar.pillBorderColorLight = v
                         else SettingsData.s.bar.pillBorderColor = v
                     }
-                }
-            }
-            SettingRow {
-                label: "Pill Blur"
-                description: "Blur what's behind the bar's pills"
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.pillBlur
-                    onToggled: v => SettingsData.s.bar.pillBlur = v
                 }
             }
             SettingRow {

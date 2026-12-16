@@ -12,7 +12,7 @@ Rectangle {
     signal closeRequested()
 
     radius: 12
-    color: Theme.panel
+    color: Theme.panelSurface
     clip: true
     border.color: Theme.border
     border.width: 1

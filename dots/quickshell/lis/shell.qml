@@ -5,6 +5,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import qs.bar
+import qs.overlay
 import qs.dock
 import qs.notification
 import qs.volume
@@ -22,10 +23,9 @@ import qs.todo
 import qs.calendar
 import qs.reminder
 import qs.cheatsheet
-import qs.wellbeing
+import qs.activity
 import qs.battery
 import qs.workspaces
-import qs.internet
 import qs.network
 import qs.bluetooth
 import qs.audio
@@ -113,6 +113,13 @@ ShellRoot {
     HypridleService {
     }
 
+    NightLightReminder {
+    }
+
+    DotsUpdateReminder {
+        locked: screenLock.isLocked || root.bootLocking
+    }
+
     BatteryAlerts {
     }
 
@@ -127,19 +134,12 @@ ShellRoot {
         id: workspaceOverviewLayer
     }
 
-    DesktopOverview {
-        locked: screenLock.isLocked
-        onTodoRequested: todoWindow.shown = true
-        onCalendarRequested: calendarWindow.shown = true
+    DesktopClock {
     }
 
-    WellbeingWindow {
-        id: wellbeingWindow
+    ActivityWindow {
+        id: activityWindow
         locked: screenLock.isLocked
-    }
-
-    InternetUsageWindow {
-        id: internetUsageWindow
     }
 
     BatteryWindow {
@@ -235,7 +235,7 @@ ShellRoot {
         onTodoRequested: todoWindow.shown = true
     }
 
-    BarBlur {
+    HyprBlur {
     }
 
     Dock {
@@ -248,8 +248,12 @@ ShellRoot {
         running: true
     }
 
+    OverlayWindow {
+        hidden: screenLock.isLocked || root.bootLocking
+    }
+
     NotificationPopup {
-        visible: !screenLock.isLocked && !root.bootLocking
+        visible: !screenLock.isLocked && !root.bootLocking && notificationCount > 0 && !fullscreen
     }
 
     OsuBackdrop {

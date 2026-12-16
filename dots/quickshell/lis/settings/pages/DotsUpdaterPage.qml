@@ -333,6 +333,14 @@ Item {
             SectionHeader { title: "Update" }
 
             SettingRow {
+                label: "Reminder on Login and Unlock"
+                description: "Notifies when dots-hyprland updates are available"
+                ToggleSwitch {
+                    checked: SettingsData.s.dotsUpdater.reminder
+                    onToggled: v => SettingsData.s.dotsUpdater.reminder = v
+                }
+            }
+            SettingRow {
                 label: "Back Up First"
                 description: "Zips hypr and quickshell into ~/.dots-hyprland-backups"
                 ToggleSwitch {

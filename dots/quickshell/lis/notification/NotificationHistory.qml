@@ -7,8 +7,18 @@ import qs.settings.data
 QtObject {
     id: root
 
-    // Newest first: { uid, appName, summary, body, appIcon, image, timestamp, transient }
+    // Newest first: { uid, appName, summary, body, appIcon, image, timestamp, transient, unread }
     property var entries: []
+    property int unread: 0
+
+    function _countUnread(): int {
+        let count = 0;
+        for (const entry of root.entries) {
+            if (entry.unread)
+                count++;
+        }
+        return count;
+    }
 
     // By app, the most recent first: { appName, appIcon, entries }
     readonly property var groups: {
@@ -37,22 +47,34 @@ QtObject {
     function add(entry): void {
         entry.uid = root._nextUid++
         entry.body = (entry.body ?? "").slice(0, root.maxBody)
+        entry.unread = true
         root.entries = [entry].concat(root.entries).slice(0, root.maxEntries)
+        root.unread = root._countUnread()
         Qt.callLater(root._save)
+    }
+
+    function markRead(): void {
+        if (root.unread === 0)
+            return;
+        root.entries = root.entries.map(e => e.unread ? Object.assign({}, e, { unread: false }) : e)
+        root.unread = 0
     }
 
     function remove(uid: int): void {
         root.entries = root.entries.filter(e => e.uid !== uid)
+        root.unread = root._countUnread()
         Qt.callLater(root._save)
     }
 
     function clearApp(appName: string): void {
         root.entries = root.entries.filter(e => (e.appName ?? "") !== appName)
+        root.unread = root._countUnread()
         Qt.callLater(root._save)
     }
 
     function clear(): void {
         root.entries = []
+        root.unread = 0
         Qt.callLater(root._save)
     }
 

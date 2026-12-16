@@ -15,6 +15,13 @@ Grid {
     property bool vertical: false
     // Made while the shell loads, as only then does a reload hand it its old state
     readonly property bool gameMode: GameModeState.active
+    readonly property bool anyShown: SettingsData.s.bar.showMicrophone
+        || SettingsData.s.bar.showScreenshot
+        || SettingsData.s.bar.showColorPicker
+        || SettingsData.s.bar.showNightLight
+        || SettingsData.s.bar.showGameMode
+        || SettingsData.s.bar.showIdleInhibit
+        || SettingsData.s.bar.showNotification
 
     rows: root.vertical ? 0 : 1
     columns: root.vertical ? 1 : 0
@@ -27,6 +34,8 @@ Grid {
     }
 
     Loader {
+        active: SettingsData.s.bar.showMicrophone
+        visible: active
         sourceComponent: Item {
             width: 16
             height: 16
@@ -189,6 +198,8 @@ Grid {
     }
 
     Loader {
+        active: SettingsData.s.bar.showIdleInhibit
+        visible: active
         sourceComponent: Item {
             width: 16
             height: 16
@@ -216,6 +227,8 @@ Grid {
     }
 
     Loader {
+        active: SettingsData.s.bar.showNotification
+        visible: active
         sourceComponent: Item {
             width: 16
             height: 16

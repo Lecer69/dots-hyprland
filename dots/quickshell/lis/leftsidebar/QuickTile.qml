@@ -27,6 +27,7 @@ Item {
 
     ColumnLayout {
         anchors.centerIn: parent
+        width: parent.width - 8
         spacing: 5
 
         Icon {
@@ -39,10 +40,14 @@ Item {
         }
 
         Text {
-            Layout.alignment: Qt.AlignHCenter
+            Layout.fillWidth: true
+            horizontalAlignment: Text.AlignHCenter
             text: root.label
             color: hover.hovered || root.activeFocus ? Theme.adapt("#ffffff") : Theme.text
             font.pixelSize: 11
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
+            elide: Text.ElideRight
         }
     }
 

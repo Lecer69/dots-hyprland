@@ -112,16 +112,6 @@ Item {
                     onChanged: v => SettingsData.s.dock.iconSize = v
                 }
             }
-            SettingRow {
-                label: "Blur"
-                description: "Uses the bar pill's blur, color, border and rounded corners"
-                available: SettingsData.s.dock.enabled
-                ToggleSwitch {
-                    checked: SettingsData.s.bar.pillBlur
-                    onToggled: v => SettingsData.s.bar.pillBlur = v
-                }
-            }
-
             Item { height: 8 }
             SectionHeader { title: "Pinned Apps" }
 
