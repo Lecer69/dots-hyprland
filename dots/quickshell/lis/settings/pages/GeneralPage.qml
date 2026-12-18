@@ -90,6 +90,14 @@ ScrollView {
             }
         }
         SettingRow {
+            label: "Cache Sidebars"
+            description: "Keeps both sidebars loaded so they open instantly"
+            ToggleSwitch {
+                checked: SettingsData.s.general.cacheSidebars
+                onToggled: v => SettingsData.s.general.cacheSidebars = v
+            }
+        }
+        SettingRow {
             label: "Accent Color"
             description: "Used across bar, overview, and controls"
             ColorPicker {

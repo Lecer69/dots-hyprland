@@ -10,6 +10,7 @@ end
 -- Default configurations
 require("hyprland.execs")
 require("hyprland.general")
+require("hyprland.animations")
 require("hyprland.rules")
 require("hyprland.colors")
 require("hyprland.keybinds")

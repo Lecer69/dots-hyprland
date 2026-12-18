@@ -6,6 +6,17 @@ hl.window_rule({match = {class = "^()$", title = "^()$" }, no_blur = true })
 -- Disable blur for every window
 hl.window_rule({match = {class = ".*" }, no_blur = true })
 
+-- Blur and make every app transparent, switched on by the shell's Blur settings
+lis_blur_app_rules = {}
+for percent = 0, 90 do
+    lis_blur_app_rules[#lis_blur_app_rules + 1] = hl.window_rule({
+        match = { class = ".*" },
+        opacity = string.format("%.2f", 1 - percent / 100),
+        no_blur = false,
+        enabled = false,
+    })
+end
+
 -- Shadow
 -- uncomment this for applying opacity on every window
 -- hl.window_rule({match = {class = ".*" }, opacity = 0.92 })

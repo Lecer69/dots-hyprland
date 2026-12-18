@@ -60,11 +60,8 @@ Rectangle {
     implicitHeight: content.implicitHeight + 20
 
     onOpenChanged: {
-        if (root.open) {
-            root.brightnessDevice?.refresh();
-        } else {
+        if (!root.open)
             root.editing = false;
-        }
     }
 
     PwObjectTracker {

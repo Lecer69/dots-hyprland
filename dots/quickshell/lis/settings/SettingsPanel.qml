@@ -244,7 +244,7 @@ Rectangle {
 
             SystemPage {}
             GeneralPage {}
-            BlurPage {}
+            DecorationsPage {}
             TimeDatePage {}
             DesktopClockPage {}
             NotificationsPage {}

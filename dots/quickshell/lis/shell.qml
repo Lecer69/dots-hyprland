@@ -235,7 +235,7 @@ ShellRoot {
         onTodoRequested: todoWindow.shown = true
     }
 
-    HyprBlur {
+    HyprDecorations {
     }
 
     Dock {

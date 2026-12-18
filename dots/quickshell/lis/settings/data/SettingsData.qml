@@ -112,6 +112,8 @@ Singleton {
                 // Percent of the desktop showing through the panels
                 property int panelTransparencyPercent: 20
                 property bool panelBlur: false
+                // Keeps both sidebars loaded so they open instantly
+                property bool cacheSidebars: true
                 // Minutes added to the displayed clocks only
                 property int clockOffset: 0
             }
@@ -132,6 +134,81 @@ Singleton {
                 property real popupsIgnoreAlpha: 0.2
                 property bool inputMethods: false
                 property real inputMethodsIgnoreAlpha: 0.2
+                property string variant: "kawase"
+                // Variant-specific options, reused by the variants that support them
+                property real acrylicAberration: 0.025
+                property real acrylicBulb: 48.0
+                property real acrylicClarity: 0.82
+                property real acrylicRefraction: 24.0
+                property string acrylicTint: '#14EEF5FF'
+                property string auroraColor1: '#29F0A0FF'
+                property string auroraColor2: '#7A4DFFFF'
+                property real auroraIntensity: 0.35
+                property real auroraSpeed: 1.0
+                property real dropsSpeed: 3.0
+                property string fluidJarColor: '#CC3399FF'
+                property real fluidJarDistortion: 8.0
+                property real fluidJarFillAmount: 0.5
+                property real fluidJarMass: 1.4
+                property real fluidJarPrecision: 2.0
+                property real fluidJarSpeed: 3.7
+                property real fluidJarTurbulence: 1.2
+                property real glassRefraction: 20.0
+                property real glassRoughness: 1.0
+                property real glassSize: 40.0
+                property real hazeIntensity: 0.35
+                property real hazeIridescence: 0.7
+                property real heatShimmerSpeed: 1.0
+                property real rippleDuration: 0.45
+                property real rippleRadius: 400.0
+                property real rippleStrength: 30.0
+                property real rippleWidth: 32.0
+                property real waterDamping: 0.95
+                property real waterDuration: 12.0
+                property real waterRadius: 20.0
+                property real waterSpeed: 0.76
+                property real waterStrength: 32.0
+                // Uses Hyprland window rules to blur and make every desktop app transparent
+                property bool desktopApps: false
+                // Percent of the desktop showing through desktop apps
+                property int desktopAppTransparencyPercent: 8
+            }
+
+            // Defaults for shadow and wobble follow ~/.config/hypr/hyprland/general.lua
+            property JsonObject shadow: JsonObject {
+                property bool enabled: true
+                property int range: 8
+                property int renderPower: 4
+                property int offsetX: 0
+                property int offsetY: 0
+                property string color: '#BF050505'
+                property string colorInactive: '#BF050505'
+                property real scale: 1.0
+                property bool sharp: false
+            }
+
+            property JsonObject glow: JsonObject {
+                property bool enabled: false
+                property int range: 10
+                property int renderPower: 3
+                property string color: '#EE33CCFF'
+                property string colorInactive: '#EE33CCFF'
+            }
+
+            property JsonObject motionBlur: JsonObject {
+                property bool enabled: false
+                property int samples: 7
+            }
+
+            property JsonObject wobble: JsonObject {
+                property bool enabled: true
+                property int mesh: 32
+                property real stiffness: 400.0
+                property real damping: 20.0
+                property real mass: 0.75
+                property real intensity: 0.2
+                property real valueEpsilon: 0.25
+                property real velocityEpsilon: 2.0
             }
 
             // On/off, the timeout and history are in general

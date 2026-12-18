@@ -6,6 +6,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import qs.common
 import qs.notification
+import qs.settings.data
 
 // Right-edge sidebar: quick settings, notifications, compact calendar and pinned panels
 Scope {
@@ -79,8 +80,21 @@ Scope {
     ]
     property var targetScreen: null
     property bool isOpen: false
-    readonly property var screen: root.targetScreen ?? Quickshell.screens[0]
+    readonly property var screen: root.targetScreen
+        ?? Quickshell.screens.find(s => s.name === screenState.targetName)
+        ?? Quickshell.screens.find(s => s.name === screenState.startName)
+        ?? Quickshell.screens[0]
+    readonly property bool cached: SettingsData.s.general.cacheSidebars ?? true
     readonly property var pinnedItems: root.items
+
+    PersistentProperties {
+        id: screenState
+        reloadableId: "sidebarScreen"
+        property string targetName: ""
+        property string startName: ""
+    }
+
+    onTargetScreenChanged: screenState.targetName = root.targetScreen?.name ?? ""
 
     // -1 for none
     property int current: -1
@@ -116,6 +130,11 @@ Scope {
     onIsOpenChanged: {
         root.current = -1
         root.now = Date.now()
+    }
+
+    Component.onCompleted: {
+        if (screenState.startName === "")
+            screenState.startName = (root.focusedScreen() ?? Quickshell.screens[0])?.name ?? "";
     }
 
     function movePinned(step: int): void {
@@ -190,13 +209,17 @@ Scope {
         }
     }
 
-    // Hyprland slides it (rules.lua); a QML slide runs at 60 fps on NVIDIA
+    // Cached windows stay mapped, so they slide in QML; Hyprland slides uncached ones
     PanelWindow {
         screen: root.screen
-        visible: root.isOpen
+        visible: root.isOpen || root.cached
         color: "transparent"
         implicitWidth: 340
         exclusiveZone: 0
+        mask: Region {
+            width: root.isOpen ? sidebarPanel.width : 0
+            height: root.isOpen ? sidebarPanel.height : 0
+        }
         WlrLayershell.layer: WlrLayer.Overlay
         WlrLayershell.keyboardFocus: keyboard.mode
         WlrLayershell.namespace: "quickshell:sidebar"
@@ -221,13 +244,28 @@ Scope {
 
         Shortcut {
             sequences: ["Escape"]
+            enabled: root.isOpen
             onActivated: root.isOpen = false
         }
 
         Item {
             id: sidebarPanel
 
+            property real slide: !root.cached ? 0 : (root.isOpen ? 0 : width + 8)
+
             anchors.fill: parent
+            opacity: !root.cached ? 1 : (root.isOpen ? 1 : 0)
+            enabled: root.isOpen
+            transform: Translate { x: sidebarPanel.slide }
+
+            Behavior on opacity {
+                enabled: root.cached
+                NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
+            }
+            Behavior on slide {
+                enabled: root.cached
+                NumberAnimation { duration: 240; easing.type: Easing.OutCubic }
+            }
 
             // Keys only attach to items
             focus: true
@@ -336,7 +374,10 @@ Scope {
                             spacing: 2
 
                             Repeater {
-                                model: root.recentNotifications
+                                model: ScriptModel {
+                                    values: root.recentNotifications
+                                    objectProp: "uid"
+                                }
 
                                 RecentNotification {}
                             }

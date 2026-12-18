@@ -22,9 +22,10 @@ Singleton {
         // An inhibitor needs a surface
         window: PanelWindow {
             id: inhibitorWindow
-            implicitWidth: 0
-            implicitHeight: 0
+            implicitWidth: 1
+            implicitHeight: 1
             color: "transparent"
+            WlrLayershell.namespace: "quickshell:idle-inhibitor"
             exclusionMode: ExclusionMode.Ignore
             anchors {
                 right: true

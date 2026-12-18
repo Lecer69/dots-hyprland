@@ -60,10 +60,14 @@ Rectangle {
         if (!root.open)
             return;
         const t = new Date();
-        root.today = t;
-        root.selectedDate = t;
-        root.viewYear = t.getFullYear();
-        root.viewMonth = t.getMonth();
+        if (root.today.toDateString() !== t.toDateString())
+            root.today = t;
+        if (root.selectedDate.toDateString() !== t.toDateString())
+            root.selectedDate = t;
+        if (root.viewYear !== t.getFullYear() || root.viewMonth !== t.getMonth()) {
+            root.viewYear = t.getFullYear();
+            root.viewMonth = t.getMonth();
+        }
     }
 
     function shiftMonth(delta: int): void {
@@ -224,30 +228,31 @@ Rectangle {
             }
 
             Repeater {
-                model: root.cells
+                model: 42
 
                 Rectangle {
                     id: cell
 
-                    required property var modelData
+                    required property int index
+                    readonly property var info: root.cells[index]
 
                     width: (dayGrid.width - 6 * dayGrid.columnSpacing) / 7
                     height: 30
                     radius: 6
-                    color: modelData.isToday ? Theme.text
-                        : modelData.isSelected ? (dayGrid.activeFocus ? Theme.fill("#2a2a2a") : Theme.border)
+                    color: info.isToday ? Theme.text
+                        : info.isSelected ? (dayGrid.activeFocus ? Theme.fill("#2a2a2a") : Theme.border)
                         : cellHover.containsMouse ? Theme.hover : "transparent"
-                    border.width: modelData.isSelected && dayGrid.activeFocus ? 1 : 0
+                    border.width: info.isSelected && dayGrid.activeFocus ? 1 : 0
                     border.color: Theme.textDim
 
                     Text {
                         anchors.centerIn: parent
-                        text: cell.modelData.day
+                        text: cell.info.day
                         font.pixelSize: 12
-                        font.weight: cell.modelData.isToday ? Font.DemiBold : Font.Normal
-                        color: cell.modelData.isToday
+                        font.weight: cell.info.isToday ? Font.DemiBold : Font.Normal
+                        color: cell.info.isToday
                             ? Theme.panel
-                            : cell.modelData.inMonth ? Theme.text : Theme.adapt("#4a4a4a")
+                            : cell.info.inMonth ? Theme.text : Theme.adapt("#4a4a4a")
                     }
 
                     Rectangle {
@@ -257,10 +262,10 @@ Rectangle {
                         width: 3
                         height: 3
                         radius: 1.5
-                        visible: calendarState.hasNotes(cell.modelData.date)
-                        color: cell.modelData.isToday
+                        visible: calendarState.hasNotes(cell.info.date)
+                        color: cell.info.isToday
                             ? Theme.panel
-                            : cell.modelData.inMonth ? Theme.adapt("#808080") : Theme.adapt("#3a3a3a")
+                            : cell.info.inMonth ? Theme.adapt("#808080") : Theme.adapt("#3a3a3a")
                     }
 
                     MouseArea {
@@ -269,7 +274,7 @@ Rectangle {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: root.selectDay(cell.modelData.date)
+                        onClicked: root.selectDay(cell.info.date)
                     }
                 }
             }
