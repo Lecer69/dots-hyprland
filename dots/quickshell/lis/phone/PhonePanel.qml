@@ -16,6 +16,7 @@ PanelFrame {
     readonly property real wantedHeight: root.headerHeight + (PhoneService.phone ? details.implicitHeight : empty.implicitHeight) + 24
 
     signal settingsRequested()
+    signal chatRequested()
 
     title: "Phone"
     subtitle: {
@@ -106,14 +107,20 @@ PanelFrame {
             }
         }
 
-        RowLayout {
+        Flow {
             Layout.fillWidth: true
-            spacing: 12
+            spacing: 10
 
             PanelButton {
                 enabled: PhoneService.connected && !PhoneService.relayed
                 text: "Send File"
                 onClicked: picker.running = true
+            }
+
+            PanelButton {
+                enabled: PhoneService.phone !== null
+                text: PhoneService.unreadChat > 0 ? "Chat (" + PhoneService.unreadChat + ")" : "Chat"
+                onClicked: root.chatRequested()
             }
 
             PanelButton {
@@ -128,15 +135,16 @@ PanelFrame {
                 text: PhoneService.ringing ? "Stop Ringing" : "Find Phone"
                 onClicked: PhoneService.ring(!PhoneService.ringing)
             }
+        }
 
-            Text {
-                Layout.fillWidth: true
-                text: PhoneService.transfer
-                textFormat: Text.PlainText
-                elide: Text.ElideMiddle
-                color: Theme.textDim
-                font.pixelSize: 12
-            }
+        Text {
+            Layout.fillWidth: true
+            visible: PhoneService.transfer !== ""
+            text: PhoneService.transfer
+            textFormat: Text.PlainText
+            elide: Text.ElideMiddle
+            color: Theme.textDim
+            font.pixelSize: 12
         }
     }
 }

@@ -193,6 +193,12 @@ ShellRoot {
     PhoneWindow {
         id: phoneWindow
         onSettingsRequested: settingsWindow.shown = true
+        onChatRequested: phoneChatWindow.shown = true
+    }
+
+    PhoneChatWindow {
+        id: phoneChatWindow
+        onSettingsRequested: settingsWindow.shown = true
     }
 
     TodoWindow {

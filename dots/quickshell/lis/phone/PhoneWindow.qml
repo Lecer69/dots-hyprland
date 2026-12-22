@@ -8,6 +8,7 @@ PanelHost {
     hidden: root.item?.picking ?? false
 
     signal settingsRequested()
+    signal chatRequested()
 
     PhonePanel {
         anchors.centerIn: parent
@@ -18,6 +19,10 @@ PanelHost {
         onSettingsRequested: {
             root.close()
             root.settingsRequested()
+        }
+        onChatRequested: {
+            root.close()
+            root.chatRequested()
         }
     }
 }

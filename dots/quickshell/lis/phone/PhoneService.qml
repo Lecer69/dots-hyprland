@@ -29,6 +29,12 @@ Singleton {
 
     property string transfer: ""
 
+    property var chatMessages: []
+    property int unreadChat: 0
+    property bool chatOpen: false
+    property string chatError: ""
+    readonly property string _phoneFingerprint: root.phone?.fingerprint ?? ""
+
     readonly property bool usb: SettingsData.s.phone?.usb ?? false
     // The relay server: the phone learns it from here, so it's only typed in once
     readonly property string relayHost: SettingsData.s.phone?.relayHost ?? ""
@@ -69,6 +75,13 @@ Singleton {
     onRelayPasswordChanged: root._sendRelay()
     onSnapFolderChanged: root._sendSnap()
     onSnapClipboardChanged: root._sendSnap()
+    on_PhoneFingerprintChanged: {
+        root.unreadChat = 0;
+        if (root._phoneFingerprint !== "")
+            root.refreshChat();
+        else
+            root.chatMessages = [];
+    }
 
     onEnabledChanged: {
         root._attempts = 0;
@@ -144,6 +157,57 @@ Singleton {
 
     function ring(on: bool): void {
         root.request({ cmd: "ring_phone", ring: on });
+    }
+
+    function refreshChat(): void {
+        if (!socket.connected || !root.phone) {
+            root.chatMessages = [];
+            return;
+        }
+        const fp = root.phone.fingerprint;
+        root.request({ cmd: "chat_list", fingerprint: fp }, reply => {
+            if (reply.ok && (reply.result?.fingerprint ?? fp) === root._phoneFingerprint)
+                root.chatMessages = reply.result?.messages ?? [];
+        });
+    }
+
+    function sendChat(body: string): void {
+        if (!root.phone)
+            return;
+        root.chatError = "";
+        root.request({ cmd: "chat_send", fingerprint: root.phone.fingerprint, body: body }, reply => {
+            if (!reply.ok)
+                root.chatError = reply.error ?? "Couldn't send message";
+        });
+    }
+
+    function deleteChat(id: string): void {
+        if (!root.phone)
+            return;
+        root.chatError = "";
+        root.request({ cmd: "chat_delete", fingerprint: root.phone.fingerprint, message_id: id }, reply => {
+            if (!reply.ok)
+                root.chatError = reply.error ?? "Couldn't delete message";
+        });
+    }
+
+    function clearChat(): void {
+        if (!root.phone)
+            return;
+        root.chatError = "";
+        root.request({ cmd: "chat_clear", fingerprint: root.phone.fingerprint }, reply => {
+            if (!reply.ok)
+                root.chatError = reply.error ?? "Couldn't clear chat";
+        });
+    }
+
+    function setChatOpen(open: bool): void {
+        root.chatOpen = open;
+        if (open) {
+            root.unreadChat = 0;
+            root.chatError = "";
+        }
+        root.request({ cmd: "chat_open", open: open });
     }
 
     function setActions(actions: var): void {
@@ -223,6 +287,31 @@ Singleton {
         case "unlock_granted":
             root.unlockGranted(message.by ?? "");
             break;
+        case "chat_message":
+            if (message.fingerprint === root._phoneFingerprint && message.message) {
+                const incoming = message.message;
+                if (!root.chatMessages.some(m => m.id === incoming.id)) {
+                    root.chatMessages = root.chatMessages.concat([incoming]);
+                    if (incoming.from_phone && !root.chatOpen)
+                        root.unreadChat += 1;
+                }
+            }
+            break;
+        case "chat_updated":
+            if (message.fingerprint === root._phoneFingerprint) {
+                const next = message.messages ?? [];
+                if (!root.chatOpen) {
+                    const seen = new Set(root.chatMessages.map(m => m.id));
+                    let added = 0;
+                    for (const m of next) {
+                        if (m.from_phone && !seen.has(m.id))
+                            added++;
+                    }
+                    root.unreadChat += added;
+                }
+                root.chatMessages = next;
+            }
+            break;
         }
     }
 
@@ -239,12 +328,15 @@ Singleton {
             if (connected) {
                 root._attempts = 0;
                 root.refresh();
+                root.refreshChat();
+                root.request({ cmd: "chat_open", open: root.chatOpen });
                 root._sendLock();
                 root._sendUsb();
                 root._sendRelay();
                 root._sendSnap();
             } else {
                 root.status = null;
+                root.chatMessages = [];
                 root._callbacks = {};
             }
         }
