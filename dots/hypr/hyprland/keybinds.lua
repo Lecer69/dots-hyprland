@@ -21,11 +21,15 @@ hl.bind("SUPER + Y", hl.dsp.global("quickshell:activity"), { description = "Shel
 hl.bind("SUPER + O", hl.dsp.global("quickshell:notificationCenter"), { description = "Shell: Notification Center panel" })
 hl.bind("SUPER + M", hl.dsp.global("quickshell:music"), { description = "Shell: Music panel" })
 hl.bind("SUPER + CTRL + G", hl.dsp.global("quickshell:displays"), { description = "Shell: Toggle Display panel" })
+hl.bind("SUPER + ALT + W", hl.dsp.global("quickshell:wallpaper"), { description = "Shell: Toggle wallpaper selector" })
+hl.bind("SUPER + ALT + C", hl.dsp.global("quickshell:clip"), { description = "Shell: Toggle clipping panel" })
+hl.bind("SUPER + ALT + Right", hl.dsp.global("quickshell:wallpaperNext"), { description = "Shell: Next wallpaper preset" })
+hl.bind("SUPER + ALT + Left", hl.dsp.global("quickshell:wallpaperPrev"), { description = "Shell: Previous wallpaper preset" })
+hl.bind("SUPER + ALT + R", hl.dsp.global("quickshell:wallpaperRandom"), { description = "Shell: Random wallpaper preset" })
 hl.bind("SUPER + A", hl.dsp.global("quickshell:sidebar"), { description = "Shell: Toggle sidebar" })
 hl.bind("SUPER + SHIFT + A", hl.dsp.global("quickshell:leftsidebar"), { description = "Shell: Toggle left sidebar" })
 
 hl.bind("SUPER + CTRL + R", hl.dsp.exec_cmd("killall qs quickshell; qs -c $qsConfig &"), { description = "Shell: Restart shell" })
-hl.bind("SUPER + SHIFT + R", hl.dsp.exec_cmd("killall hyprpaper; hyprpaper &"), { description = "Shell: Restart wallpaper" })
 hl.bind("SUPER + J", hl.dsp.global("quickshell:overlayToggle"), { description = "Shell: Toggle widget overlay" })
 
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd(qsIpcCall .. " brightness increment || brightnessctl s 5%+"),

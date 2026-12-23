@@ -1,6 +1,7 @@
 // this utility class is from end-4
 pragma Singleton
 
+import QtQuick
 import Quickshell
 
 Singleton {
@@ -42,27 +43,56 @@ Singleton {
         }
     ]
 
-    // Deduped, or icons show twice
-    readonly property list<DesktopEntry> list: Array.from(DesktopEntries.applications.values)
-        .filter((app, index, self) => 
-            index === self.findIndex((t) => (
-                t.id === app.id
-            ))
-    )
-    
-    readonly property var preppedNames: list.map(a => ({
-        name: Fuzzy.prepare(`${a.name} `),
-        entry: a
-    }))
+    // Deduped, or icons show twice; rebuilt once per desktop entry scan
+    property var list: []
+    property var preppedNames: []
+    property var preppedIcons: []
+    property var iconCache: new Map()
+    property bool _refreshQueued: false
 
-    readonly property var preppedIcons: list.map(a => ({
-        name: Fuzzy.prepare(`${a.icon} `),
-        entry: a
-    }))
+    Connections {
+        target: DesktopEntries.applications
+
+        function onValuesChanged() {
+            root._queueRefresh();
+        }
+    }
+
+    Component.onCompleted: root._refresh()
+
+    // A rescan emits many changes; collapse them into one rebuild
+    function _queueRefresh(): void {
+        if (root._refreshQueued)
+            return;
+        root._refreshQueued = true;
+        Qt.callLater(() => root._refresh());
+    }
+
+    function _refresh(): void {
+        root._refreshQueued = false;
+        const seen = new Set();
+        const apps = [];
+        for (const app of DesktopEntries.applications.values) {
+            if (seen.has(app.id))
+                continue;
+            seen.add(app.id);
+            apps.push(app);
+        }
+        root.list = apps;
+        root.preppedNames = apps.map(a => ({
+            name: Fuzzy.prepare(`${a.name} `),
+            entry: a
+        }));
+        root.preppedIcons = apps.map(a => ({
+            name: Fuzzy.prepare(`${a.icon} `),
+            entry: a
+        }));
+        root.iconCache = new Map();
+    }
 
     function fuzzyQuery(search: string): var { // list<DesktopEntry> doesn't work here
         if (root.sloppySearch) {
-            const results = list.map(obj => ({
+            const results = root.list.map(obj => ({
                 entry: obj,
                 score: Levendist.computeScore(obj.name.toLowerCase(), search.toLowerCase())
             })).filter(item => item.score > root.scoreThreshold)
@@ -71,7 +101,7 @@ Singleton {
                 .map(item => item.entry)
         }
 
-        return Fuzzy.go(search, preppedNames, {
+        return Fuzzy.go(search, root.preppedNames, {
             all: true,
             key: "name"
         }).map(r => {
@@ -100,6 +130,15 @@ Singleton {
     function guessIcon(str) {
         if (!str || str.length == 0) return "image-missing";
 
+        const cached = root.iconCache.get(str);
+        if (cached !== undefined)
+            return cached;
+        const icon = root._guessIcon(str);
+        root.iconCache.set(str, icon);
+        return icon;
+    }
+
+    function _guessIcon(str) {
         // Hardcoded fixes when those apps' entries are installed
         if (str === "v2rayN" || str === "v2rayN-bin" || str === "xray") {
             const icon = DesktopEntries.byId("v2rayN-bin")?.icon
@@ -121,11 +160,11 @@ Singleton {
         const entry = DesktopEntries.byId(str);
         if (entry) return entry.icon;
 
-        if (substitutions[str]) return substitutions[str];
-        if (substitutions[str.toLowerCase()]) return substitutions[str.toLowerCase()];
+        if (root.substitutions[str]) return root.substitutions[str];
+        if (root.substitutions[str.toLowerCase()]) return root.substitutions[str.toLowerCase()];
 
-        for (let i = 0; i < regexSubstitutions.length; i++) {
-            const substitution = regexSubstitutions[i];
+        for (let i = 0; i < root.regexSubstitutions.length; i++) {
+            const substitution = root.regexSubstitutions[i];
             const replacedName = str.replace(
                 substitution.regex,
                 substitution.replace,
@@ -154,7 +193,7 @@ Singleton {
         const heuristicEntry = DesktopEntries.heuristicLookup(str);
         if (heuristicEntry && iconExists(heuristicEntry.icon)) return heuristicEntry.icon;
 
-        const iconSearchResults = Fuzzy.go(str, preppedIcons, {
+        const iconSearchResults = Fuzzy.go(str, root.preppedIcons, {
             all: true,
             key: "name"
         }).map(r => {

@@ -104,6 +104,15 @@ Item {
                     onToggled: v => root.settings.showNotifications = v
                 }
             }
+            SettingRow {
+                label: "Recording"
+                description: "Adds a white camera icon while Vice's replay buffer is recording"
+                available: root.settings.enabled
+                ToggleSwitch {
+                    checked: root.settings.showRecording
+                    onToggled: v => root.settings.showRecording = v
+                }
+            }
 
             Item { height: 8 }
             SectionHeader { title: "Appearance" }

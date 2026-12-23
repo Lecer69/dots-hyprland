@@ -57,6 +57,8 @@ Item {
             showMic: root.settings.showMic
             showMicAlways: root.settings.showMicAlways
             showNotifications: root.settings.showNotifications
+            recording: true
+            showRecording: root.settings.showRecording
             vertical: root.settings.vertical
             flip: root.settings.flip
             lineWidth: root.settings.lineWidth

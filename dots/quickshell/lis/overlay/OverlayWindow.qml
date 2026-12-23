@@ -49,6 +49,7 @@ PanelWindow {
 
     // Stays active while the overlay's own content or appearance updates
     property bool _active: true
+    property bool _watchingVice: false
 
     function wake(): void {
         root._active = true;
@@ -56,6 +57,17 @@ PanelWindow {
             inactiveTimer.restart();
         else
             inactiveTimer.stop();
+    }
+
+    function _syncViceWatch(): void {
+        const wanted = root.overlaySettings.enabled && root.overlaySettings.showRecording;
+        if (wanted === root._watchingVice)
+            return;
+        root._watchingVice = wanted;
+        if (wanted)
+            ViceState.retain();
+        else
+            ViceState.release();
     }
 
     Timer {
@@ -66,7 +78,16 @@ PanelWindow {
         onTriggered: root._active = false
     }
 
-    Component.onCompleted: root.wake()
+    Component.onCompleted: {
+        root.wake();
+        root._syncViceWatch();
+    }
+    Component.onDestruction: {
+        if (root._watchingVice) {
+            root._watchingVice = false;
+            ViceState.release();
+        }
+    }
     onVisibleChanged: if (root.visible) root.wake()
     onMicMutedChanged: if (root.overlaySettings.showMic) root.wake()
     onRecentUnreadChanged: if (root.overlaySettings.showNotifications) root.wake()
@@ -74,11 +95,18 @@ PanelWindow {
     Connections {
         target: root.overlaySettings
 
-        function onEnabledChanged() { root.wake(); }
+        function onEnabledChanged() {
+            root.wake();
+            root._syncViceWatch();
+        }
         function onInactiveAfterChanged() { root.wake(); }
         function onShowMicChanged() { root.wake(); }
         function onShowMicAlwaysChanged() { root.wake(); }
         function onShowNotificationsChanged() { root.wake(); }
+        function onShowRecordingChanged() {
+            root.wake();
+            root._syncViceWatch();
+        }
         function onPositionXChanged() { root.wake(); }
         function onPositionYChanged() { root.wake(); }
         function onLineWidthChanged() { root.wake(); }
@@ -89,6 +117,15 @@ PanelWindow {
         function onVerticalChanged() { root.wake(); }
         function onFlipChanged() { root.wake(); }
         function onMonitorChanged() { root.wake(); }
+    }
+
+    Connections {
+        target: ViceState
+
+        function onReadyChanged() {
+            if (root.overlaySettings.showRecording)
+                root.wake();
+        }
     }
 
     readonly property real currentOpacity: root._active ? root.overlaySettings.opacity : root.overlaySettings.inactiveOpacity / 100
@@ -122,6 +159,8 @@ PanelWindow {
         showMic: root.overlaySettings.showMic
         showMicAlways: root.overlaySettings.showMicAlways
         showNotifications: root.overlaySettings.showNotifications
+        recording: ViceState.ready
+        showRecording: root.overlaySettings.showRecording
         vertical: root.overlaySettings.vertical
         flip: root.overlaySettings.flip
         lineWidth: root.overlaySettings.lineWidth

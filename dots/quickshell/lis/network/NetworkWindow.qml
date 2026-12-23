@@ -6,6 +6,9 @@ PanelHost {
     name: "network"
     description: "Toggles the network panel"
 
+    // Keeps sampling before the panel's first open
+    readonly property var _usage: NetworkUsage
+
     NetworkPanel {
         anchors.centerIn: parent
         width: 460

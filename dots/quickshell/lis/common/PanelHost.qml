@@ -14,9 +14,13 @@ Scope {
     // Its parent is the size of the screen
     default property Component panel
     property string namespace: "quickshell"
+    // The standard toggle/open/close IPC, unless the panel defines its own
+    property bool ownsIpc: false
     // Out of the way of a file chooser, which can't rise above an overlay
     property bool hidden: false
     property bool closeOnClickOutside: false
+    // null follows the screen the window is first shown on
+    property var screen: null
 
     property bool shown: false
     // Turns true after the panel exists, so it sees its first open as a change too
@@ -57,6 +61,7 @@ Scope {
         active: root._built
 
         PanelWindow {
+            screen: root.screen
             visible: root.panelShown && !root.hidden
             color: "transparent"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -74,12 +79,13 @@ Scope {
             PanelKeyboard {
                 id: keyboard
 
-                open: root.panelShown
+                open: root.panelShown && !root.hidden
                 initialFocus: root.item?.initialFocus ?? null
             }
 
             Shortcut {
                 sequences: ["Escape"]
+                enabled: root.panelShown && !root.hidden
                 onActivated: root.close()
             }
 
@@ -111,6 +117,7 @@ Scope {
 
     IpcHandler {
         target: root.name
+        enabled: !root.ownsIpc
 
         function toggle(): void {
             root.toggle();

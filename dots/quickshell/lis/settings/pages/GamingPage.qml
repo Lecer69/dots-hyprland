@@ -112,14 +112,35 @@ ScrollView {
         }
 
         Item { height: 16 }
-        SectionHeader { title: "Warnings" }
+        SectionHeader { title: "Power" }
 
+        SettingRow {
+            label: "Performance While Gaming"
+            description: "Switches to Performance when gamemoderun starts a game, and restores the previous profile when it stops"
+            ToggleSwitch {
+                checked: SettingsData.s.gaming.autoPowerProfile
+                onToggled: v => SettingsData.s.gaming.autoPowerProfile = v
+            }
+        }
         SettingRow {
             label: "Power Profile Warning"
             description: "Warns when gamemoderun starts a game while the power profile isn't Performance"
+            available: !SettingsData.s.gaming.autoPowerProfile
             ToggleSwitch {
                 checked: SettingsData.s.gaming.warnPowerProfile
                 onToggled: v => SettingsData.s.gaming.warnPowerProfile = v
+            }
+        }
+
+        Item { height: 16 }
+        SectionHeader { title: "Clipping" }
+
+        SettingRow {
+            label: "Start Vice with Games"
+            description: "Starts Vice when gamemoderun starts a game; it keeps running after the game exits"
+            ToggleSwitch {
+                checked: SettingsData.s.gaming.startVice
+                onToggled: v => SettingsData.s.gaming.startVice = v
             }
         }
 

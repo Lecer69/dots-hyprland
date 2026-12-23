@@ -211,6 +211,12 @@ Singleton {
                 property real velocityEpsilon: 2.0
             }
 
+            // Applied to Xcursor, GTK, Qt and Hyprland
+            property JsonObject cursor: JsonObject {
+                property string theme: "Bibata-Modern-Classic"
+                property int size: 24
+            }
+
             // On/off, the timeout and history are in general
             property JsonObject notifications: JsonObject {
                 // ms since the epoch; Do Not Disturb until then
@@ -253,6 +259,7 @@ Singleton {
                 property bool showMic: true
                 property bool showMicAlways: true
                 property bool showNotifications: true
+                property bool showRecording: true
                 property bool vertical: false
                 property bool flip: false
                 property int lineWidth: 120
@@ -321,7 +328,8 @@ Singleton {
 
             property JsonObject sidebar: JsonObject {
                 // Right sidebar quick settings, in order
-                property var quickButtons: ["mute", "deafen", "awake", "gamemode", "dnd", "nightlight", "colorpicker", "screenshot"]
+                property var quickButtons: ["mute", "deafen", "awake", "gamemode", "dnd", "nightlight", "wifi", "bluetooth", "colorpicker", "screenshot"]
+                property int notificationsHeight: 280
             }
 
             property JsonObject clipboard: JsonObject {
@@ -353,7 +361,20 @@ Singleton {
                 property bool muteSpeakerOnLock: true
                 // Off when a display manager already handled the login
                 property bool lockOnLogin: true
-           }
+            }
+
+            property JsonObject wallpaper: JsonObject {
+                // small, medium, large
+                property string deckSize: "medium"
+                property int skewPercent: 25
+                property int cornerRadius: 6
+                property int visibleSlices: 6
+                property int transitionMs: 260
+                property bool slideshowEnabled: false
+                property int slideshowMinutes: 15
+                // Preset titles; empty takes every preset
+                property var slideshowPresets: []
+            }
 
             property JsonObject dock: JsonObject {
                 property bool enabled: false
@@ -419,8 +440,12 @@ Singleton {
                 property string backdropColor: "#000000"
                 // ms
                 property int backdropFadeDuration: 400
+                // Switches to Performance when gamemoderun starts and restores the profile afterwards
+                property bool autoPowerProfile: true
                 // Warns when gamemoderun starts on a power profile that isn't performance
                 property bool warnPowerProfile: true
+                // Starts Vice when gamemoderun starts a game
+                property bool startVice: true
             }
 
             // scripts/lis-music.py

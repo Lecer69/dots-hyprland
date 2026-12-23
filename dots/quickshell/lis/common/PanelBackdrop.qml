@@ -7,6 +7,8 @@ import Quickshell.Widgets
 ClippingRectangle {
     id: root
 
+    property bool active: true
+
     readonly property var screen: QsWindow.window?.screen ?? null
     readonly property string path: PanelWallpaper.image !== "" ? PanelWallpaper.image
         : screenLock.wallpaperFor(root.screen?.name ?? "")
@@ -15,13 +17,13 @@ ClippingRectangle {
     anchors.margins: parent.border?.width ?? 0
     radius: Math.max(0, (parent.radius ?? 0) - anchors.margins)
     color: "transparent"
-    visible: PanelWallpaper.enabled && image.status === Image.Ready
+    visible: root.active && PanelWallpaper.enabled && image.status === Image.Ready
 
     Image {
         id: image
 
         anchors.fill: parent
-        source: PanelWallpaper.enabled && root.screen ? PanelWallpaper.url(root.path) : ""
+        source: root.active && PanelWallpaper.enabled && root.screen ? PanelWallpaper.url(root.path) : ""
         sourceSize: PanelWallpaper.sizeFor(root.screen)
         fillMode: Image.PreserveAspectCrop
         asynchronous: true

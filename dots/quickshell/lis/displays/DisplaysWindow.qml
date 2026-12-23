@@ -5,21 +5,16 @@ PanelHost {
 
     name: "displays"
     description: "Toggles the display settings"
-    // While the file chooser is open
-    hidden: root.item?.picking ?? false
 
-    // Stays open while the new settings wait to be kept; while picking, opening it again closes the chooser
+    // Stays open while the new settings wait to be kept
     toggle: () => {
-        if (root.item?.picking) root.item.cancelPick()
-        else if (!root.item?.confirming) root.shown = !root.shown
+        if (!root.item?.confirming) root.shown = !root.shown;
     }
     open: () => {
-        root.item?.cancelPick()
-        root.shown = true
+        root.shown = true;
     }
     close: () => {
-        root.item?.cancelPick()
-        if (!root.item?.confirming) root.shown = false
+        if (!root.item?.confirming) root.shown = false;
     }
 
     DisplaysPanel {

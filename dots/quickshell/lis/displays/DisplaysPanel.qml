@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Effects
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
@@ -23,17 +22,6 @@ PanelFrame {
     property string backupLua: ""
     property string backupConf: ""
 
-    // Monitor name -> shown image, and -> its hyprpaper.conf block
-    property var wallpapers: ({})
-    property var wallpaperBlocks: ({})
-    property string wallpaperError: ""
-    property string pickingKind: "image"
-    // The panel hides meanwhile, so the file chooser isn't under it
-    property string pickingFor: ""
-    readonly property bool picking: pickingFor !== ""
-    // Picked images are copied here, so moving the original is safe
-    readonly property string wallpaperDir: Quickshell.env("HOME") + "/.config/lis/wallpapers"
-
     readonly property bool changed: appliedState !== "" && JSON.stringify(monitors) !== appliedState
     readonly property var current: monitors[selected] ?? null
     readonly property int enabledCount: monitors.filter(m => m.enabled).length
@@ -41,9 +29,6 @@ PanelFrame {
 
     function load(): void {
         if (!reader.running) reader.running = true
-        if (!wallpaperReader.running) wallpaperReader.running = true
-        hyprpaperConf.reload()
-        root.wallpaperError = ""
     }
 
     function ingest(text: string): void {
@@ -170,122 +155,6 @@ PanelFrame {
         return lines.join("\n") + "\n"
     }
 
-    function wallpaperOf(name: string): string {
-        const path = root.wallpapers[name] ?? root.wallpaperBlocks[name]?.path ?? ""
-        return path.replace(/^~(?=\/|$)/, Quickshell.env("HOME"))
-    }
-
-    function fileUrl(path: string): string {
-        return path === "" ? "" : "file://" + path.split("/").map(encodeURIComponent).join("/")
-    }
-
-    // Without the prefix its copy got
-    function wallpaperName(path: string): string {
-        const file = path.split("/").pop()
-        return path.startsWith(root.wallpaperDir + "/") ? file.replace(/^[^.]*\.\d+\./, "") : file
-    }
-
-    // "MONITOR: /path" lines from hyprctl hyprpaper listactive
-    function ingestWallpapers(text: string): void {
-        const map = {}
-        for (const line of text.split("\n")) {
-            const m = /^([^\s:]+):\s*(\/.*)$/.exec(line.trim())
-            if (m) map[m[1]] = m[2]
-        }
-        root.wallpapers = map
-    }
-
-    function parseWallpaperBlocks(conf: string): var {
-        const map = {}
-        let block = null
-        for (const raw of conf.split("\n")) {
-            const line = raw.trim()
-            if (/^wallpaper\s*\{/.test(line)) {
-                block = {}
-            } else if (block && line === "}") {
-                if (block.monitor) map[block.monitor] = block
-                block = null
-            } else if (block) {
-                const m = /^(\w+)\s*=\s*(.*)$/.exec(line)
-                if (m) block[m[1]] = m[2]
-            }
-        }
-        return map
-    }
-
-    // The monitor's block pointing at path; a missing block is added at the end
-    function withWallpaper(conf: string, monitor: string, path: string): string {
-        const lines = conf === "" ? [] : conf.replace(/\n$/, "").split("\n")
-        let start = -1
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim()
-            if (/^wallpaper\s*\{/.test(line)) {
-                start = i
-            } else if (start >= 0 && line === "}") {
-                const block = lines.slice(start + 1, i)
-                const named = block.find(l => /^\s*monitor\s*=\s*(.*?)\s*$/.exec(l)?.[1] === monitor)
-                if (named !== undefined) {
-                    const at = block.findIndex(l => /^\s*path\s*=/.test(l))
-                    const line = (at >= 0 ? block[at] : named).match(/^\s*/)[0] + "path = " + path
-                    if (at >= 0) lines[start + 1 + at] = line
-                    else lines.splice(i, 0, line)
-                    return lines.join("\n") + "\n"
-                }
-                start = -1
-            }
-        }
-        if (lines.length > 0 && lines[lines.length - 1].trim() !== "") lines.push("")
-        lines.push("wallpaper {", "    monitor = " + monitor, "    path = " + path, "    fit_mode = cover", "}")
-        return lines.join("\n") + "\n"
-    }
-
-    // kind: "image" or "video"
-    function pickWallpaper(kind: string): void {
-        if (!root.current || root.picking) return
-        root.wallpaperError = ""
-        root.pickingKind = kind
-        root.pickingFor = root.current.name
-        picker.running = true
-    }
-
-    function clearVideo(): void {
-        if (!root.current) return
-        VideoWallpapers.set(root.current.name, "")
-    }
-
-    function cancelPick(): void {
-        root.pickingFor = ""
-        picker.running = false
-    }
-
-    function setWallpaper(monitor: string, source: string): void {
-        // hyprctl takes "monitor,path,fit", so no commas in the name
-        const name = source.split("/").pop().replace(/[,\n]/g, "_")
-        const dot = name.lastIndexOf(".")
-        const short = dot > 0 ? name.slice(0, dot).slice(0, 60) + name.slice(dot).slice(0, 8) : name.slice(0, 60)
-        const fit = root.wallpaperBlocks[monitor]?.fit_mode ?? ""
-        root.wallpaperError = ""
-        setter.monitor = monitor
-        setter.copy = root.wallpaperDir + "/" + monitor + "." + Date.now() + "." + short
-        setter.command = ["sh", "-c", setter.script, "sh", root.wallpaperDir, source, setter.copy, monitor,
-            ["contain", "cover", "tile", "fill"].includes(fit) ? fit : "cover"]
-        setter.running = true
-    }
-
-    // Once hyprpaper shows it, so it survives a restart
-    function saveWallpaper(monitor: string, path: string): void {
-        root.wallpapers = Object.assign({}, root.wallpapers, { [monitor]: path })
-        hyprpaperConf.readable = false
-        hyprpaperConf.reload()
-        hyprpaperConf.waitForJob()
-        if (!hyprpaperConf.readable) {
-            root.wallpaperError = "Couldn't read hyprpaper.conf: set until hyprpaper restarts"
-            return
-        }
-        hyprpaperConf.setText(root.withWallpaper(hyprpaperConf.missing ? "" : hyprpaperConf.text(), monitor, path))
-        root.wallpaperBlocks = root.parseWallpaperBlocks(hyprpaperConf.text())
-    }
-
     function apply(): void {
         luaFile.reload()
         luaFile.waitForJob()
@@ -321,10 +190,7 @@ PanelFrame {
     }
 
     onShownChanged: if (shown && !confirming) load()
-    onSelectedChanged: {
-        root.wallpaperError = ""
-        root.refreshBrightness()
-    }
+    onSelectedChanged: root.refreshBrightness()
 
     title: "Displays"
     subtitle: monitors.length + (monitors.length === 1 ? " display" : " displays")
@@ -337,103 +203,6 @@ PanelFrame {
 
         stdout: StdioCollector {
             onStreamFinished: root.ingest(text)
-        }
-    }
-
-    Process {
-        id: wallpaperReader
-
-        command: ["hyprctl", "hyprpaper", "listactive"]
-
-        stdout: StdioCollector {
-            onStreamFinished: root.ingestWallpapers(text)
-        }
-    }
-
-    FileView {
-        id: hyprpaperConf
-
-        // Whether the text can be rewritten; a missing file counts as empty
-        property bool readable: false
-        property bool missing: false
-
-        path: Quickshell.env("HOME") + "/.config/hypr/hyprpaper.conf"
-        blockWrites: true
-        printErrors: false
-
-        onLoaded: {
-            readable = true
-            missing = false
-            root.wallpaperBlocks = root.parseWallpaperBlocks(text())
-        }
-        onLoadFailed: error => {
-            missing = error === FileViewError.FileNotFound
-            readable = missing
-            root.wallpaperBlocks = ({})
-        }
-    }
-
-    // Prints the picked path; exit 1 is cancelled
-    Process {
-        id: picker
-
-        command: ["python3", Quickshell.shellPath("scripts/pick-image.py"),
-            (root.pickingKind === "video" ? "Choose video wallpaper for " : "Choose wallpaper for ") + root.pickingFor,
-            root.pickingKind === "video" ? "video" : ""]
-
-        stdout: StdioCollector {
-            id: pickedPath
-        }
-        stderr: StdioCollector {
-            id: pickerErrors
-        }
-
-        onExited: code => {
-            const monitor = root.pickingFor
-            root.pickingFor = ""
-            if (monitor === "") return
-            if (code === 0) {
-                if (root.pickingKind === "video")
-                    VideoWallpapers.set(monitor, pickedPath.text.trim())
-                else
-                    root.setWallpaper(monitor, pickedPath.text.trim())
-            } else if (code !== 1) {
-                console.warn("[Displays] file chooser failed:", pickerErrors.text.trim())
-                root.wallpaperError = "Couldn't open the file chooser"
-            }
-        }
-    }
-
-    // Copy, show it, then drop the older copies; hyprpaper takes non-images too
-    Process {
-        id: setter
-
-        property string monitor: ""
-        property string copy: ""
-        readonly property string script: `
-exec 2>&1
-dir=$1 src=$2 copy=$3 monitor=$4 fit=$5
-if command -v file >/dev/null && ! file -b --mime-type -- "$src" | grep -q '^image/'; then
-    echo "Not an image"; exit 1
-fi
-mkdir -p "$dir" && cp -- "$src" "$copy" || exit 1
-hyprctl hyprpaper wallpaper "$monitor,$copy,$fit" || { rm -f -- "$copy"; exit 1; }
-for f in "$dir/$monitor".*; do
-    [ "$f" = "$copy" ] || rm -f -- "$f"
-done
-`
-
-        stdout: StdioCollector {
-            id: setterOutput
-        }
-
-        onExited: code => {
-            if (code === 0) {
-                root.saveWallpaper(setter.monitor, setter.copy)
-            } else {
-                console.warn("[Displays] setting the wallpaper failed:", setterOutput.text.trim())
-                root.wallpaperError = setterOutput.text.trim().split("\n").pop() || "Couldn't set the wallpaper"
-            }
         }
     }
 
@@ -533,38 +302,6 @@ done
                     radius: 6
                     color: tile.isSelected ? Theme.fill("#262626") : Theme.fill("#1c1c1c")
                     z: tileArea.drag.active ? 1 : 0
-
-                    // Cropped like hyprpaper's cover fit, dimmed so the name reads
-                    Image {
-                        id: tileWallpaper
-
-                        anchors.fill: parent
-                        source: root.fileUrl(VideoWallpapers.stillFor(tile.modelData.name) || root.wallpaperOf(tile.modelData.name))
-                        sourceSize.width: 512
-                        fillMode: Image.PreserveAspectCrop
-                        asynchronous: true
-                        visible: false
-                        layer.enabled: true
-                    }
-
-                    Rectangle {
-                        id: tileMask
-
-                        anchors.fill: parent
-                        radius: tile.radius
-                        color: "white"
-                        visible: false
-                        layer.enabled: true
-                    }
-
-                    MultiEffect {
-                        anchors.fill: tileWallpaper
-                        source: tileWallpaper
-                        maskEnabled: true
-                        maskSource: tileMask
-                        visible: tileWallpaper.status === Image.Ready
-                        opacity: tile.isSelected ? 0.5 : 0.3
-                    }
 
                     Rectangle {
                         anchors.fill: parent
@@ -807,114 +544,6 @@ done
                             color: Theme.text
                             font.pixelSize: 13
                         }
-                    }
-                }
-
-                SettingLabel { text: "Wallpaper" }
-
-                // Applied right away, not with Apply
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 12
-
-                    // Cropped like hyprpaper's cover fit
-                    Item {
-                        readonly property var size: root.current ? root.logicalSize(root.current) : ({ w: 16, h: 9 })
-
-                        Layout.preferredHeight: 54
-                        Layout.preferredWidth: Math.round(Math.max(30, Math.min(120, 54 * size.w / size.h)))
-
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: 6
-                            color: Theme.hover
-                        }
-
-                        Image {
-                            id: thumb
-
-                            readonly property string image: root.current ? root.wallpaperOf(root.current.name) : ""
-                            readonly property string video: root.current ? VideoWallpapers.pathFor(root.current.name) : ""
-                            readonly property string path: video !== "" ? video : image
-
-                            anchors.fill: parent
-                            source: root.fileUrl(video !== "" ? VideoWallpapers.stillFor(root.current.name) : image)
-                            sourceSize.width: 256
-                            fillMode: Image.PreserveAspectCrop
-                            asynchronous: true
-                            visible: false
-                            layer.enabled: true
-                        }
-
-                        Rectangle {
-                            id: thumbMask
-
-                            anchors.fill: parent
-                            radius: 6
-                            color: "white"
-                            visible: false
-                            layer.enabled: true
-                        }
-
-                        MultiEffect {
-                            anchors.fill: thumb
-                            source: thumb
-                            maskEnabled: true
-                            maskSource: thumbMask
-                            visible: thumb.status === Image.Ready
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 2
-
-                        Text {
-                            Layout.fillWidth: true
-                            elide: Text.ElideMiddle
-                            text: thumb.video !== "" ? "Video: " + thumb.video.split("/").pop()
-                                : thumb.path !== "" ? root.wallpaperName(thumb.path) : "No wallpaper"
-                            textFormat: Text.PlainText
-                            color: thumb.path !== "" ? Theme.text : Theme.textDim
-                            font.pixelSize: 13
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: root.wallpaperError !== ""
-                            elide: Text.ElideRight
-                            text: root.wallpaperError
-                            textFormat: Text.PlainText
-                            color: Theme.adapt("#e06c6c")
-                            font.pixelSize: 12
-                        }
-                    }
-
-                    PanelButton {
-                        id: changeButton
-
-                        enabled: !setter.running
-                        text: "Image…"
-                        KeyNavigation.right: videoButton
-                        onClicked: root.pickWallpaper("image")
-                    }
-
-                    PanelButton {
-                        id: videoButton
-
-                        text: "Video…"
-                        KeyNavigation.left: changeButton
-                        KeyNavigation.right: clearVideoButton
-                        onClicked: root.pickWallpaper("video")
-                    }
-
-                    PanelButton {
-                        id: clearVideoButton
-
-                        visible: thumb.video !== ""
-                        text: "Stop Video"
-                        KeyNavigation.left: videoButton
-                        onClicked: root.clearVideo()
                     }
                 }
             }

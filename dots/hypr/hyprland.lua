@@ -6,6 +6,9 @@ require("hyprland.env")
 if is_file_exists(HOME .. "/.config/hypr/custom/env.lua") then
     require("custom.env")
 end
+if is_file_exists(HOME .. "/.config/hypr/custom/generated_env.lua") then
+    require("custom.generated_env")
+end
 
 -- Default configurations
 require("hyprland.execs")
@@ -18,6 +21,9 @@ require("hyprland.keybinds")
 -- Custom configurations
 if is_file_exists(HOME .. "/.config/hypr/custom/execs.lua") then
     require("custom.execs")
+end
+if is_file_exists(HOME .. "/.config/hypr/custom/generated_execs.lua") then
+    require("custom.generated_execs")
 end
 if is_file_exists(HOME .. "/.config/hypr/custom/general.lua") then
     require("custom.general")

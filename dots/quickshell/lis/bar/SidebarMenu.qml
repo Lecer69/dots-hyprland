@@ -21,24 +21,17 @@ Scope {
             }
         },
         QtObject {
-            property string label: "Bluetooth"
-            property string icon: "../icons/bluetooth.svg"
-            property var action: () => {
-                return bluetoothWindow.shown = true;
-            }
-        },
-        QtObject {
-            property string label: "Network"
-            property string icon: "../icons/wifi.svg"
-            property var action: () => {
-                return networkWindow.shown = true;
-            }
-        },
-        QtObject {
             property string label: "Displays"
             property string icon: "../icons/monitor.svg"
             property var action: () => {
                 return displaysWindow.shown = true;
+            }
+        },
+        QtObject {
+            property string label: "Wallpaper"
+            property string icon: "../icons/wallpaper.svg"
+            property var action: () => {
+                wallpaperWindow.open();
             }
         },
         QtObject {
@@ -102,6 +95,16 @@ Scope {
     onCurrentChanged: if (root.current >= 0) root.lastPinnedIndex = root.current
 
     property real now: Date.now()
+    property real notificationHeight: SettingsData.s.sidebar.notificationsHeight ?? 280
+    readonly property real minNotificationHeight: 100
+    readonly property real minCalendarHeight: 250
+
+    function clampNotificationHeight(h: real): real {
+        const top = quickPanel.height + 8
+        const maxHeight = actionsPanel.y - 8 - root.minCalendarHeight - top
+        return Math.max(root.minNotificationHeight, Math.min(h, Math.max(root.minNotificationHeight, maxHeight)))
+    }
+
     readonly property var recentNotifications: {
         const cutoff = root.now - 10 * 60 * 1000
         return NotificationHistory.entries.filter(e => (e.timestamp ?? 0) >= cutoff)
@@ -299,7 +302,7 @@ Scope {
                     left: parent.left
                     right: parent.right
                 }
-                height: 280
+                height: root.clampNotificationHeight(root.notificationHeight)
                 radius: 12
                 color: Theme.panelSurface
                 border.color: Theme.border
@@ -416,6 +419,41 @@ Scope {
                 onRemindersRequested: {
                     root.isOpen = false;
                     reminderWindow.shown = true;
+                }
+            }
+
+            MouseArea {
+                id: resizeHandle
+
+                property real startY: 0
+                property real startHeight: 0
+
+                z: 20
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                }
+                y: notificationsPanel.y + notificationsPanel.height + 4 - height / 2
+                height: 14
+                preventStealing: true
+                cursorShape: Qt.SizeVerCursor
+
+                onPressed: mouse => {
+                    resizeHandle.startY = mapToItem(sidebarPanel, mouse.x, mouse.y).y;
+                    resizeHandle.startHeight = root.notificationHeight;
+                }
+                onPositionChanged: mouse => {
+                    if (!pressed) return;
+                    const p = mapToItem(sidebarPanel, mouse.x, mouse.y);
+                    root.notificationHeight = root.clampNotificationHeight(resizeHandle.startHeight + p.y - resizeHandle.startY);
+                }
+                onReleased: {
+                    root.notificationHeight = root.clampNotificationHeight(root.notificationHeight);
+                    SettingsData.s.sidebar.notificationsHeight = Math.round(root.notificationHeight);
+                }
+                onCanceled: {
+                    root.notificationHeight = root.clampNotificationHeight(root.notificationHeight);
+                    SettingsData.s.sidebar.notificationsHeight = Math.round(root.notificationHeight);
                 }
             }
 

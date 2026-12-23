@@ -251,6 +251,7 @@ Rectangle {
             BarPage {}
             OverlayPage {}
             DockPage {}
+            WallpaperPage {}
             LockPage {}
             IdlePage {}
             DevicesPage {}

@@ -21,7 +21,6 @@ xorg-server
 hyprland
 hypridle
 hyprlock                     # its PAM file is the shell's lock screen login
-hyprpaper                    # wallpapers, started by the shell
 hyprpicker                   # color picker on the bar
 xorg-xwayland
 xdg-desktop-portal

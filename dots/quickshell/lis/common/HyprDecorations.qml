@@ -13,7 +13,7 @@ Scope {
 
     function _panelBlur(): bool {
         const g = SettingsData.s.general;
-        return !(g.panelWallpaper ?? false) && (g.panelTransparency ?? false)
+        return !Theme.gameMode && !(g.panelWallpaper ?? false) && (g.panelTransparency ?? false)
             && (g.panelTransparencyPercent ?? 20) > 0 && (g.panelBlur ?? false);
     }
 
@@ -41,11 +41,12 @@ Scope {
 
     function _code(): string {
         const b = SettingsData.s.blur ?? {};
-        const pill = SettingsData.s.bar.pillBlur ?? false;
+        const pill = !Theme.gameMode && (SettingsData.s.bar.pillBlur ?? false);
         const panel = root._panelBlur();
-        const apps = b.desktopApps ?? false;
+        const apps = !Theme.gameMode && (b.desktopApps ?? false);
         const appTransparency = Math.max(0, Math.min(90, Math.round(Number(b.desktopAppTransparencyPercent ?? 8))));
         const active = pill || panel || apps;
+        const effects = !Theme.gameMode;
         const fields = 'size = ' + Math.round(Number(b.size ?? 8)) + ', '
             + 'passes = ' + Math.round(Number(b.passes ?? 1)) + ', '
             + 'noise = ' + root._num(b.noise, 0.01) + ', '
@@ -97,7 +98,7 @@ Scope {
         const gl = SettingsData.s.glow ?? {};
         const mb = SettingsData.s.motionBlur ?? {};
         const wb = SettingsData.s.wobble ?? {};
-        const decorations = 'shadow = { enabled = ' + root._bool(sh.enabled ?? true)
+        const decorations = 'shadow = { enabled = ' + root._bool(effects && (sh.enabled ?? true))
             + ', range = ' + Math.round(Number(sh.range ?? 8))
             + ', render_power = ' + Math.round(Number(sh.renderPower ?? 4))
             + ', offset = {' + Math.round(Number(sh.offsetX ?? 0)) + ', ' + Math.round(Number(sh.offsetY ?? 0)) + '}'
@@ -106,16 +107,16 @@ Scope {
             + ', scale = ' + root._num(sh.scale, 1)
             + ', sharp = ' + root._bool(sh.sharp ?? false)
             + ' }, '
-            + 'glow = { enabled = ' + root._bool(gl.enabled ?? false)
+            + 'glow = { enabled = ' + root._bool(effects && (gl.enabled ?? false))
             + ', range = ' + Math.round(Number(gl.range ?? 10))
             + ', render_power = ' + Math.round(Number(gl.renderPower ?? 3))
             + ', color = ' + root._color(gl.color, "#EE33CCFF")
             + ', color_inactive = ' + root._color(gl.colorInactive, "#EE33CCFF")
             + ' }, '
-            + 'motion_blur = { enabled = ' + root._bool(mb.enabled ?? false)
+            + 'motion_blur = { enabled = ' + root._bool(effects && (mb.enabled ?? false))
             + ', samples = ' + Math.round(Number(mb.samples ?? 7))
             + ' }, '
-            + 'wobble = { enabled = ' + root._bool(wb.enabled ?? true)
+            + 'wobble = { enabled = ' + root._bool(effects && (wb.enabled ?? true))
             + ', mesh = ' + Math.round(Number(wb.mesh ?? 32))
             + ', stiffness = ' + root._num(wb.stiffness, 400)
             + ', damping = ' + root._num(wb.damping, 20)
@@ -124,7 +125,9 @@ Scope {
             + ', value_epsilon = ' + root._num(wb.valueEpsilon, 0.25)
             + ', velocity_epsilon = ' + root._num(wb.velocityEpsilon, 2)
             + ' }';
-        const toggle = active
+        const toggle = !effects
+            ? 'hl.config({ decoration = { blur = { enabled = false, ' + fields + '}, ' + decorations + ' } })'
+            : active
             ? 'if lis_blur_was == nil then lis_blur_was = hl.get_config("decoration.blur.enabled") end '
                 + 'hl.config({ decoration = { blur = { enabled = true, ' + fields + '}, ' + decorations + ' } })'
             : 'local was = lis_blur_was if was == nil then was = hl.get_config("decoration.blur.enabled") end '
@@ -279,5 +282,11 @@ Scope {
         function onRawEvent(event) {
             if (event.name === "configreloaded") root.apply();
         }
+    }
+
+    Connections {
+        target: Theme
+
+        function onGameModeChanged() { root.apply(); }
     }
 }

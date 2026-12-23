@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 # Kept by install.sh's update, so never compared
-HYPR_PRESERVED = {"custom", "hyprpaper.conf", "monitors.conf", "monitors.lua", "workspaces.conf"}
+HYPR_PRESERVED = {"custom", "monitors.conf", "monitors.lua", "workspaces.conf"}
 # What an update installs, as git pathspecs
 SCOPE = ["dots/quickshell", "dots/hypr", "extra/lis"] + [":(exclude)dots/hypr/" + name for name in sorted(HYPR_PRESERVED)]
 

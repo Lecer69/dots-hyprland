@@ -1,8 +1,7 @@
 -- put former exec-once commands inside the func and former exec commands outside
 hl.on("hyprland.start", function ()
 
-    -- Bar and lock screen. The shell starts hyprpaper itself once the lock
-    -- covers the screens, so the wallpapers don't show before it
+    -- Bar and lock screen
     hl.exec_cmd("ON_HYPRSTART=true qs -c lis")
 
     hl.exec_cmd("gnome-keyring-daemon --start --foreground --components=secrets")

@@ -2,6 +2,7 @@ pragma Singleton
 
 import QtQuick
 import Quickshell
+import qs.common
 
 // One state for every bar; kept across hot reloads, which leave Hyprland's settings as they are
 Singleton {
@@ -11,13 +12,20 @@ Singleton {
 
     function toggle(): void {
         kept.active = !kept.active;
-        if (kept.active) {
+    }
+
+    function _apply(): void {
+        Theme.gameMode = root.active;
+        if (root.active) {
             Quickshell.execDetached(["hyprctl", "eval", `
                 hl.config({
                     animations = { enabled = false },
                     decoration = {
                         shadow = { enabled = false },
                         blur = { enabled = false },
+                        glow = { enabled = false },
+                        motion_blur = { enabled = false },
+                        wobble = { enabled = false },
                         rounding = 0,
                     },
                     general = {
@@ -32,6 +40,9 @@ Singleton {
             Quickshell.execDetached(["hyprctl", "reload"]);
         }
     }
+
+    Component.onCompleted: Theme.gameMode = root.active
+    onActiveChanged: root._apply()
 
     PersistentProperties {
         id: kept

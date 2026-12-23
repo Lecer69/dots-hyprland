@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Shapes
-import QtMultimedia
 import qs.settings.data
 import qs.bar
 import qs.tools
@@ -19,10 +18,8 @@ Item {
     property int blurPasses: 2
     property real brightness: 0.8172
     property string wallpaperPath: ""
-    // Played instead of the wallpaper when there's no blur
-    property string videoPath: ""
-    readonly property bool playsVideo: !enableBlur && videoPath.length > 0
     property var blurCache: null
+    property bool showPassword: false
 
     // Cache entry for this wallpaper and blur ("" when blur is off)
     readonly property string _blurName: (blurCache !== null && enableBlur && wallpaperPath.length > 0)
@@ -59,7 +56,7 @@ Item {
     Item {
         id: background
         anchors.fill: parent
-        opacity: wallpaperImage.status === Image.Ready || video.playing ? 1 : 0
+        opacity: wallpaperImage.status === Image.Ready ? 1 : 0
         Behavior on opacity {
             enabled: root._fadeEnabled
             NumberAnimation {
@@ -75,20 +72,6 @@ Item {
             cache: true
             sourceSize.width: root.enableBlur ? 0 : root.width
             source: root.enableBlur ? root.blurredSource : root.plainSource
-        }
-
-        Video {
-            id: video
-
-            readonly property bool playing: playbackState === MediaPlayer.PlayingState && hasVideo
-
-            anchors.fill: parent
-            visible: root.playsVideo
-            source: root.playsVideo ? "file://" + root.videoPath.split("/").map(encodeURIComponent).join("/") : ""
-            fillMode: VideoOutput.PreserveAspectCrop
-            loops: MediaPlayer.Infinite
-            muted: true
-            onSourceChanged: if (source != "") play()
         }
 
         // Same as BrightnessContrast with contrast 0, without another shader pass
@@ -332,17 +315,41 @@ Item {
                     anchors {
                         left: parent.left
                         leftMargin: 14
+                        right: passwordToggle.left
+                        rightMargin: 8
+                        verticalCenter: parent.verticalCenter
+                    }
+                    text: root.context.password.length === 0 ? "Password..."
+                        : root.showPassword ? root.context.password
+                        : "●".repeat(root.context.password.length)
+                    color: root.context.password.length > 0 ? root.text : root.overlay0
+                    font {
+                        pixelSize: root.context.password.length > 0 && !root.showPassword ? 11 : 14
+                        letterSpacing: root.context.password.length > 0 && !root.showPassword ? 4 : 1
+                    }
+                    clip: true
+                }
+
+                Text {
+                    id: passwordToggle
+                    anchors {
                         right: parent.right
                         rightMargin: 14
                         verticalCenter: parent.verticalCenter
                     }
-                    text: root.context.password.length > 0 ? "●".repeat(root.context.password.length) : "Password..."
-                    color: root.context.password.length > 0 ? root.text : root.overlay0
-                    font {
-                        pixelSize: root.context.password.length > 0 ? 11 : 14
-                        letterSpacing: root.context.password.length > 0 ? 4 : 1
+                    visible: root.context.password.length > 0
+                    text: root.showPassword ? "\uf070" : "\uf06e"
+                    color: toggleMouse.containsMouse ? root.text : root.overlay0
+                    font.pixelSize: 14
+
+                    MouseArea {
+                        id: toggleMouse
+                        anchors.fill: parent
+                        anchors.margins: -8
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.showPassword = !root.showPassword
                     }
-                    clip: true
                 }
             }
 
@@ -350,7 +357,13 @@ Item {
                 target: root.context
 
                 function onAuthFailed() {
+                    root.showPassword = false
                     errorText.show()
+                }
+
+                function onPasswordChanged() {
+                    if (root.context.password.length === 0)
+                        root.showPassword = false
                 }
             }
         }

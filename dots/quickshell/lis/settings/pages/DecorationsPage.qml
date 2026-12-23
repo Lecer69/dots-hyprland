@@ -15,6 +15,16 @@ ScrollView {
     readonly property var glassVariants: ["aurora", "drops", "heat_shimmer", "prism"]
     readonly property string blurVariant: SettingsData.s.blur.variant ?? "kawase"
     readonly property bool glassAvailable: root.glassVariants.includes(root.blurVariant)
+    readonly property var cursorThemes: {
+        const themes = CursorService.themes ?? [];
+        const current = SettingsData.s.cursor?.theme ?? "";
+        return current !== "" && !themes.includes(current) ? [current, ...themes] : themes;
+    }
+    readonly property var cursorSizes: {
+        const current = String(SettingsData.s.cursor?.size ?? 24);
+        const sizes = ["24", "32", "48", "64"];
+        return sizes.includes(current) ? sizes : [current, ...sizes];
+    }
     readonly property var variantNotes: ({
         kawase: "default smooth blur",
         acrylic: "similar to liquid glass",
@@ -34,6 +44,67 @@ ScrollView {
         spacing: 0
 
         Item { height: 16 }
+        SectionHeader { title: "Cursor" }
+
+        ColumnLayout {
+            id: cursorThemeBlock
+            property string label: "Cursor Theme"
+            property string description: "Xcursor theme used by Hyprland, GTK, Qt and XWayland"
+
+            Layout.fillWidth: true
+            Layout.topMargin: 4
+            Layout.bottomMargin: 4
+            spacing: 8
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.leftMargin: 16
+                Layout.rightMargin: 16
+                spacing: 2
+
+                Text {
+                    text: cursorThemeBlock.label
+                    font.pixelSize: 13
+                    color: Theme.text
+                }
+                Text {
+                    text: cursorThemeBlock.description
+                    font.pixelSize: 12
+                    color: Theme.textDim
+                }
+            }
+
+            ChipSelector {
+                Layout.fillWidth: true
+                Layout.leftMargin: 6
+                Layout.rightMargin: 16
+                options: root.cursorThemes
+                value: SettingsData.s.cursor.theme
+                onSelected: v => SettingsData.s.cursor.theme = v
+            }
+        }
+
+        SettingRow {
+            label: "Refresh Cursor Themes"
+            description: "Scan for newly installed cursor packs"
+            PanelButton {
+                text: CursorService.scanning ? "Scanning…" : "Refresh"
+                enabled: !CursorService.scanning
+                onClicked: CursorService.refreshThemes()
+            }
+        }
+
+        SettingRow {
+            label: "Cursor Size"
+            description: "Pixel size used by the cursor theme (24)"
+            ChipSelector {
+                options: root.cursorSizes
+                value: String(SettingsData.s.cursor.size)
+                onSelected: v => SettingsData.s.cursor.size = Number(v)
+            }
+        }
+
+        Item { height: 8 }
         SectionHeader { title: "Panels" }
 
         SettingRow {

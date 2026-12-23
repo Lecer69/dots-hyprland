@@ -9,10 +9,12 @@ Singleton {
     id: root
 
     readonly property bool light: SettingsData.s.general.lightMode ?? false
+    // Game Mode turns off blur, so transparent panels would show the desktop raw
+    property bool gameMode: false
 
     // Over the panel wallpaper or a transparent panel, fills are see-through
     readonly property int panelTransparencyPercent: Math.max(0, Math.min(90, SettingsData.s.general.panelTransparencyPercent ?? 20))
-    readonly property bool panelTransparent: !(SettingsData.s.general.panelWallpaper ?? false)
+    readonly property bool panelTransparent: !root.gameMode && !(SettingsData.s.general.panelWallpaper ?? false)
         && (SettingsData.s.general.panelTransparency ?? false) && root.panelTransparencyPercent > 0
     readonly property bool clear: (SettingsData.s.general.panelWallpaper ?? false) || root.panelTransparent
 

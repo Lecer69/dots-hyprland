@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Networking
+import Quickshell.Bluetooth
 import Quickshell.Services.Pipewire
 import qs.common
 import qs.settings.data
@@ -19,10 +21,12 @@ Rectangle {
 
     signal closeRequested()
 
-    readonly property real tileSize: Math.min(64, Math.max(0, (root.width - 24 - 8 * 3) / 4))
+    readonly property real tileSize: Math.min(64, Math.max(0, (root.width - 24 - 8 * 4) / 5))
 
-    readonly property var defaultButtons: ["mute", "deafen", "awake", "gamemode", "dnd", "nightlight", "colorpicker", "screenshot"]
+    readonly property var defaultButtons: ["mute", "deafen", "awake", "gamemode", "dnd", "nightlight", "wifi", "bluetooth", "colorpicker", "screenshot"]
     readonly property var actions: [
+        { id: "wifi", label: "Wi-Fi" },
+        { id: "bluetooth", label: "Bluetooth" },
         { id: "mute", label: "Mute" },
         { id: "deafen", label: "Deafen" },
         { id: "awake", label: "Keep Awake" },
@@ -73,6 +77,12 @@ Rectangle {
     }
 
     function actionActive(id: string): bool {
+        if (id === "wifi")
+            return Networking.wifiHardwareEnabled && Networking.wifiEnabled;
+
+        if (id === "bluetooth")
+            return Bluetooth.defaultAdapter?.enabled ?? false;
+
         if (id === "mute")
             return Pipewire.defaultAudioSource?.audio?.muted ?? false;
 
@@ -95,6 +105,12 @@ Rectangle {
     }
 
     function actionIcon(id: string): string {
+        if (id === "wifi")
+            return Networking.wifiHardwareEnabled && Networking.wifiEnabled ? "../icons/wifi.svg" : "../icons/wifi-disconnect.svg";
+
+        if (id === "bluetooth")
+            return Bluetooth.defaultAdapter?.enabled ? "../icons/bluetooth.svg" : "../icons/bluetooth-disabled.svg";
+
         if (id === "mute")
             return Pipewire.defaultAudioSource?.audio?.muted ? "../icons/mic-off.svg" : "../icons/mic-on.svg";
 
@@ -126,7 +142,14 @@ Rectangle {
     }
 
     function runAction(id: string): void {
-        if (id === "mute") {
+        if (id === "wifi") {
+            if (Networking.wifiHardwareEnabled)
+                Networking.wifiEnabled = !Networking.wifiEnabled;
+        } else if (id === "bluetooth") {
+            const adapter = Bluetooth.defaultAdapter;
+            if (adapter && adapter.state !== BluetoothAdapterState.Blocked)
+                adapter.enabled = !adapter.enabled;
+        } else if (id === "mute") {
             const audio = Pipewire.defaultAudioSource?.audio;
             if (audio) {
                 const muted = !audio.muted;
@@ -233,11 +256,15 @@ Rectangle {
 
             Layout.alignment: Qt.AlignHCenter
             visible: !root.editing
-            columns: 4
+            columns: 5
             spacing: 8
 
             Repeater {
-                model: root.activeActions
+                // Keyed, so a toggled tile keeps the focus
+                model: ScriptModel {
+                    values: root.activeActions
+                    objectProp: "id"
+                }
 
                 QuickTile {
                     required property var modelData
@@ -246,6 +273,15 @@ Rectangle {
                     height: root.tileSize
                     action: modelData
                     onClicked: root.runAction(modelData.id)
+                    onRightClicked: {
+                        if (modelData.id === "wifi") {
+                            root.closeRequested();
+                            networkWindow.shown = true;
+                        } else if (modelData.id === "bluetooth") {
+                            root.closeRequested();
+                            bluetoothWindow.shown = true;
+                        }
+                    }
                 }
             }
         }
@@ -268,6 +304,13 @@ Rectangle {
             VolumeControl {
                 Layout.fillWidth: true
                 node: Pipewire.defaultAudioSink
+            }
+
+            VolumeControl {
+                Layout.fillWidth: true
+                visible: Pipewire.defaultAudioSource !== null
+                node: Pipewire.defaultAudioSource
+                input: true
             }
 
             RowLayout {
@@ -464,6 +507,7 @@ Rectangle {
 
         property var action: null
         signal clicked()
+        signal rightClicked()
 
         radius: width / 2
         color: {
@@ -486,10 +530,10 @@ Rectangle {
 
         Icon {
             anchors.centerIn: parent
-            width: 26
-            height: 26
+            width: 22
+            height: 22
             source: tile.action?.icon ?? ""
-            sourceSize: Qt.size(26, 26)
+            sourceSize: Qt.size(22, 22)
             fillMode: Image.PreserveAspectFit
             smooth: true
             opacity: tile.action?.active || tileHover.hovered || tile.activeFocus ? 1 : 0.7
@@ -501,8 +545,14 @@ Rectangle {
 
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton
             cursorShape: Qt.PointingHandCursor
-            onClicked: tile.clicked()
+            onClicked: function(mouse) {
+                if (mouse.button === Qt.RightButton)
+                    tile.rightClicked();
+                else
+                    tile.clicked();
+            }
         }
     }
 

@@ -360,7 +360,7 @@ Item {
             }
             SettingRow {
                 label: "Kept As-Is"
-                description: "hypr/custom, hyprpaper.conf, monitors.conf, monitors.lua, workspaces.conf"
+                description: "hypr/custom, monitors.conf, monitors.lua, workspaces.conf"
             }
 
             Item { Layout.preferredHeight: 16 }

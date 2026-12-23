@@ -6,6 +6,7 @@ Rectangle {
 
     property string title: ""
     property string subtitle: ""
+    property bool showBackdrop: true
     readonly property real headerHeight: header.height
     default property alias content: body.data
 
@@ -17,7 +18,9 @@ Rectangle {
     border.color: Theme.border
     border.width: 1
 
-    PanelBackdrop {}
+    PanelBackdrop {
+        active: root.showBackdrop
+    }
 
     Item {
         id: header

@@ -9,7 +9,7 @@ import QtQuick
 import qs.tools
 import qs.settings.data
 import qs.phone
-import qs.displays
+import qs.wallpaper
 
 QtObject {
     id: root
@@ -51,32 +51,11 @@ QtObject {
     // Pre-blurred wallpaper cache, for an instant lock
     property WallpaperBlurCache _blurCache: WallpaperBlurCache {}
 
-    // monitor -> wallpaper; read from hyprpaper.conf at boot, from hyprpaper once it answers
-    property var _confWallpapers: ({})
-    property string _confFallback: ""
-    property var _liveWallpapers: ({})
-
     function wallpaperFor(monitorName) {
-        if (monitorName) {
-            const still = VideoWallpapers.stillFor(monitorName)
-            if (still) return still
-            if (root._liveWallpapers[monitorName]) return root._liveWallpapers[monitorName]
-            if (root._confWallpapers[monitorName]) return root._confWallpapers[monitorName]
-        }
-        return root._confFallback
+        return WallpaperService.wallpaperFor(monitorName);
     }
 
-    property bool _initialized: false
-
-    // What the first lock needs, without spawning a process; lock() calls it too, as it can run first
-    function _init() {
-        if (root._initialized) return
-        root._initialized = true
-        root._parseHyprpaperConf()
-        root._hyprpaperQuery.running = true
-    }
-
-    Component.onCompleted: root._init()
+    Component.onCompleted: root._warmDebounce.restart()
 
     // Primes and validates the blur for every locked screen
     function _warmBlurCache() {
@@ -114,116 +93,14 @@ QtObject {
         function onScreensChanged() { root._warmDebounce.restart() }
     }
 
-    property FileView _hyprpaperConf: FileView {
-        path: Quickshell.env("HOME") + "/.config/hypr/hyprpaper.conf"
-        blockLoading: true
-        printErrors: false
-        watchChanges: true
-        // The displays panel writes it when the wallpaper changes
-        onFileChanged: {
-            reload()
-            root._hyprpaperQuery.running = true
+    property Connections _wallpaperWatcher: Connections {
+        target: WallpaperService
+        function onWallpapersChanged() {
+            if (!WallpaperService.browsing) root._warmDebounce.restart()
         }
-        onLoaded: root._parseHyprpaperConf()
-    }
-
-    // Reads hyprpaper.conf's `source = ...` includes
-    property FileView _includeReader: FileView {
-        blockAllReads: true
-        printErrors: false
-    }
-
-    function _expandPath(p) {
-        return p.replace(/^~(?=\/|$)/, Quickshell.env("HOME") ?? "")
-            .replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (m, name) => Quickshell.env(name) ?? "")
-    }
-
-    function _confText() {
-        let out = ""
-        const lines = root._hyprpaperConf.text().split("\n")
-        for (let i = 0; i < lines.length; i++) {
-            const src = lines[i].trim().match(/^source\s*=\s*(.+)$/)
-            if (!src) {
-                out += lines[i] + "\n"
-                continue
-            }
-            root._includeReader.path = root._expandPath(src[1].trim())
-            out += root._includeReader.text() + "\n"
+        function onBrowsingChanged() {
+            if (!WallpaperService.browsing) root._warmDebounce.restart()
         }
-        return out
-    }
-
-    function _parseHyprpaperConf() {
-        const map = {}
-        let fallback = ""
-        let inBlock = false
-        let curMonitor = ""
-        let curPath = ""
-
-        function assign(monitor, path) {
-            if (path.length === 0) return
-            if (monitor.length > 0) map[monitor] = root._expandPath(path)
-            else fallback = root._expandPath(path)
-        }
-
-        const lines = root._confText().split("\n")
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i].trim()
-            if (line.length === 0 || line.startsWith("#")) continue
-
-            if (line.startsWith("wallpaper") && line.indexOf("{") >= 0) {
-                inBlock = true
-                curMonitor = ""
-                curPath = ""
-                continue
-            }
-            if (inBlock && line === "}") {
-                assign(curMonitor, curPath)
-                inBlock = false
-                continue
-            }
-
-            const eq = line.indexOf("=")
-            if (eq < 0) continue
-            const key = line.slice(0, eq).trim()
-            const val = line.slice(eq + 1).trim()
-
-            if (inBlock) {
-                if (key === "monitor") curMonitor = val
-                else if (key === "path") curPath = val
-            } else if (key === "wallpaper") {
-                // Pre-0.8 syntax: wallpaper = MONITOR,PATH
-                const comma = val.indexOf(",")
-                if (comma >= 0) assign(val.slice(0, comma).trim(), val.slice(comma + 1).trim())
-            }
-        }
-
-        root._confWallpapers = map
-        root._confFallback = fallback
-        root._warmBlurCache()
-    }
-
-    property Process _hyprpaperQuery: Process {
-        command: ["hyprctl", "hyprpaper", "listactive"]
-        stdout: StdioCollector {
-            id: hyprpaperOut
-            onStreamFinished: root._parseLiveWallpapers(hyprpaperOut.text)
-        }
-    }
-
-    function _parseLiveWallpapers(text) {
-        const map = {}
-        const lines = (text || "").split("\n")
-        for (let i = 0; i < lines.length; i++) {
-            // "MONITOR: /path", or "MONITOR = /path" in older hyprpaper
-            const m = lines[i].trim().match(/^([^\s=:]+)\s*[:=]\s*(\/.*)$/)
-            if (m) map[m[1]] = m[2].trim()
-        }
-        // Not running yet: keep the conf
-        if (Object.keys(map).length === 0) return
-        if (JSON.stringify(map) === JSON.stringify(root._liveWallpapers)) return
-        root._liveWallpapers = map
-        root._warmBlurCache()
     }
 
     function _focusFirstHorizontalMonitor() {
@@ -294,40 +171,16 @@ QtObject {
         }
     }
 
-    // At boot the lock starts hyprpaper once it covers every screen, so no wallpaper shows first
-    property bool _wallpaperPending: false
-
-    function _startWallpaper(confirmed) {
-        if (!root._wallpaperPending) return
-        root._wallpaperPending = false
-        _wallpaperFallback.stop()
-        console.log(confirmed ? "[lock] boot lock covers the screens, starting hyprpaper"
-            : "[lock] boot lock not confirmed in 10 s, starting hyprpaper anyway")
-        Quickshell.execDetached(["sh", "-c", "pgrep -x hyprpaper >/dev/null || exec hyprpaper"])
-    }
-
-    // Should the lock never be confirmed
-    property Timer _wallpaperFallback: Timer {
-        interval: 10000
-        onTriggered: root._startWallpaper(false)
-    }
-
     function lockAtBoot() {
         if (!SettingsData.s.lockScreen.lockOnLogin) return
-        root._wallpaperPending = true
-        _wallpaperFallback.restart()
         root.lock()
     }
 
     function lock() {
         if (root.isLocked || _wlLock.locked) return
-        root._init()
         root.isLocked = true
         root._muteAudio()
         if (!root._idle.isIdle) root._askPhone()
-
-        // Picks up runtime wallpaper changes; the known one shows meanwhile
-        _hyprpaperQuery.running = true
 
         _wlLock.locked = true
         Qt.callLater(root._focusFirstHorizontalMonitor)
@@ -384,8 +237,6 @@ QtObject {
         locked: false
 
         // Every screen shows a lock surface
-        onSecureChanged: if (secure) root._startWallpaper(true)
-
         onLockedChanged: {
             if (!locked && root.isLocked) {
                 // The compositor ended the lock (another client, or a race); keep isLocked in sync
@@ -432,7 +283,6 @@ QtObject {
                     brightness: SettingsData.s.lockScreen.brightness
                     blurCache: root._blurCache
                     wallpaperPath: root.wallpaperFor(lockSurfaceRoot.screen ? lockSurfaceRoot.screen.name : "")
-                    videoPath: VideoWallpapers.pathFor(lockSurfaceRoot.screen ? lockSurfaceRoot.screen.name : "")
                 }
             }
         }

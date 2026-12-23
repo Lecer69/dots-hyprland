@@ -18,7 +18,7 @@ OLD="$CONFIG_DIR/.quickshell-old"
 RECORD="${XDG_STATE_HOME:-$HOME/.local/state}/lis/dots-commit"
 
 # Never overwritten by an update
-HYPR_PRESERVE_ITEMS=(custom hyprpaper.conf monitors.conf monitors.lua workspaces.conf)
+HYPR_PRESERVE_ITEMS=(custom monitors.conf monitors.lua workspaces.conf)
 
 hypr_is_preserved_item() {
     local preserved

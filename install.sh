@@ -299,7 +299,6 @@ missing_packages() {
 # same list), and that an install keeps if you choose to
 HYPR_PRESERVE_ITEMS=(
     "custom"
-    "hyprpaper.conf"
     "monitors.conf"
     "monitors.lua"
     "workspaces.conf"
@@ -317,7 +316,7 @@ hypr_is_preserved_item() {
     return 1
 }
 
-# "hypr/custom, hypr/hyprpaper.conf, ..." for messages
+# "hypr/custom, hypr/monitors.conf, ..." for messages
 hypr_preserved_text() {
     local text
     text="$(printf 'hypr/%s, ' "${HYPR_PRESERVE_ITEMS[@]}")"
@@ -704,7 +703,6 @@ setup_nethogs() {
 }
 
 # Dotfiles
-KEPT_HYPRPAPER=0
 
 # replace_item <source> <target>: replaces target with a copy of source
 replace_item() {
@@ -736,68 +734,10 @@ install_hypr_preserving() {
         name="$(basename "$item")"
         if hypr_is_preserved_item "$name" && [[ -e "$target/$name" ]]; then
             info "Keeping hypr/$name"
-            [[ "$name" == "hyprpaper.conf" ]] && KEPT_HYPRPAPER=1
             continue
         fi
         replace_item "$item" "$target/$name"
     done
-}
-
-# The names Hyprland gives this machine's connected monitors: the DRM connector
-# names (card1-eDP-1 is eDP-1). Read from sysfs, so Hyprland needn't be running
-connected_monitors() {
-    local status connector
-    for status in /sys/class/drm/card*-*/status; do
-        [[ "$(cat "$status" 2>/dev/null)" == "connected" ]] || continue
-        connector="$(basename "$(dirname "$status")")"
-        echo "${connector#card*-}"
-    done
-}
-
-# Repeats hyprpaper.conf's wallpaper block for each connected monitor. The shell
-# starts hyprpaper, and changes the blocks from its displays panel
-fix_hyprpaper_monitors() {
-    local hyprpaper_conf="$CONFIG_DIR/hypr/hyprpaper.conf"
-    [[ -f "$hyprpaper_conf" ]] || return 0
-
-    local -a monitors
-    mapfile -t monitors < <(connected_monitors)
-    if [[ ${#monitors[@]} -eq 0 ]]; then
-        warn "Could not detect a connected monitor, leaving hyprpaper.conf monitor as-is."
-        return 0
-    fi
-
-    info "Setting hyprpaper.conf's wallpaper for: ${monitors[*]}"
-    local updated
-    if updated="$(awk -v monitors="${monitors[*]}" '
-        BEGIN { count = split(monitors, names, " ") }
-        !done && /^[[:space:]]*wallpaper[[:space:]]*[{]/ { inside = 1 }
-        inside {
-            block[++lines] = $0
-            if ($0 ~ /^[[:space:]]*[}]/) {
-                inside = 0
-                done = 1
-                for (m = 1; m <= count; m++) {
-                    if (m > 1) print ""
-                    for (i = 1; i <= lines; i++) {
-                        line = block[i]
-                        if (line ~ /^[[:space:]]*monitor[[:space:]]*=/) {
-                            match(line, /^[[:space:]]*/)
-                            line = substr(line, 1, RLENGTH) "monitor = " names[m]
-                        }
-                        print line
-                    }
-                }
-            }
-            next
-        }
-        { print }
-    ' "$hyprpaper_conf")" && printf '%s\n' "$updated" >"$hyprpaper_conf"; then
-        success "hyprpaper.conf monitor updated to ${monitors[*]}."
-    else
-        warn "Failed to update hyprpaper.conf monitor, leaving as-is."
-        note_failure "Setting hyprpaper.conf's monitors"
-    fi
 }
 
 replace_dotfiles() {
@@ -837,10 +777,6 @@ replace_dotfiles() {
         info "Copying $name -> $target"
         replace_item "$item" "$target"
     done
-
-    if [[ "$KEPT_HYPRPAPER" -eq 0 ]]; then
-        fix_hyprpaper_monitors
-    fi
 
     success "Dotfiles installed."
 }

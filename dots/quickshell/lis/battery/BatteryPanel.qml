@@ -17,9 +17,6 @@ Rectangle {
 
     PanelBackdrop {}
 
-    // The active profile, so Up/Down move on from it
-    readonly property Item initialFocus: [performanceOption, balancedOption, saverOption].find(o => o.selected && o.visible) ?? balancedOption
-
     BatteryState {
         id: state
     }

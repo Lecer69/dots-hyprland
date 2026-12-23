@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # Prints the image picked in the portal's file chooser
 # After the title: "any" for any file, a pattern like "*.lisc", "save:<name>" to pick where to save,
-# "folder" for a folder, or "video" for a video
+# "folder" for a folder, "wallpaper" for several images, or "wallpaper-one" for one image
 # Exit 1 is cancelled, 2 an error
 # The call and its answer share one D-Bus connection, or the portal closes the dialog
 
@@ -32,9 +32,11 @@ def main():
         response, results = params.unpack()
         if response == 0:
             uris = results.get("uris") or []
-            path = Gio.File.new_for_uri(uris[0]).get_path() if uris else None
-            if path:
-                print(path)
+            paths = [Gio.File.new_for_uri(uri).get_path() for uri in uris]
+            paths = [path for path in paths if path]
+            if paths:
+                for path in paths:
+                    print(path)
                 result["code"] = 0
         elif response == 1:
             result["code"] = 1
@@ -62,12 +64,15 @@ def main():
         options["current_name"] = GLib.Variant("s", mode[len("save:"):])
     elif mode == "folder":
         options["directory"] = GLib.Variant("b", True)
-    elif mode == "video":
-        video_types = ["video/mp4", "video/webm", "video/x-matroska", "video/quicktime", "image/gif"]
-        options["filters"] = GLib.Variant("a(sa(us))", [("Videos", [(1, t) for t in video_types])])
-        videos = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_VIDEOS)
-        if videos and os.path.isdir(videos):
-            options["current_folder"] = GLib.Variant("ay", videos.encode() + b"\0")
+    elif mode in ("wallpaper", "wallpaper-one"):
+        if mode == "wallpaper":
+            options["multiple"] = GLib.Variant("b", True)
+        options["filters"] = GLib.Variant("a(sa(us))", [
+            ("Images", [(1, t) for t in image_types]),
+        ])
+        folder = os.path.expanduser("~/Pictures/Wallpaper")
+        if os.path.isdir(folder):
+            options["current_folder"] = GLib.Variant("ay", folder.encode() + b"\0")
     elif mode.startswith("*."):
         options["filters"] = GLib.Variant("a(sa(us))", [(mode, [(0, mode)])])
     elif mode != "any":

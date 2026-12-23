@@ -157,7 +157,7 @@ end)
 
 -- ######## Layer rules ########
 hl.layer_rule({ match = { namespace = "hyprpicker" }, no_anim = true})
-hl.layer_rule({ match = { namespace = "hyprpaper" }, no_anim = true})
+hl.layer_rule({ match = { namespace = "quickshell:wallpaper-bg" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "gtk4-layer-shell" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:polkitagent" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:osubackdrop" }, no_anim = true})
@@ -171,6 +171,7 @@ hl.layer_rule({ match = { namespace = "quickshell:launcher" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:freeze" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:dock" }, no_anim = true})
 hl.layer_rule({ match = { namespace = "quickshell:popup" }, no_anim = true})
+hl.layer_rule({ match = { namespace = "quickshell:wallpaper" }, no_anim = true})
 -- Blur behind the shell, switched on at runtime by the shell's Pill Blur and Panel Blur settings
 lis_blur_pill_rules = {
     hl.layer_rule({ match = { namespace = "quickshell:bar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
@@ -183,4 +184,6 @@ lis_blur_panel_rules = {
     hl.layer_rule({ match = { namespace = "quickshell:sidebar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
     hl.layer_rule({ match = { namespace = "quickshell:leftsidebar" }, blur = true, ignore_alpha = 0.05, enabled = false }),
     hl.layer_rule({ match = { namespace = "quickshell:media" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:polkitagent" }, blur = true, ignore_alpha = 0.05, enabled = false }),
+    hl.layer_rule({ match = { namespace = "quickshell:power" }, blur = true, ignore_alpha = 0.05, enabled = false }),
 }

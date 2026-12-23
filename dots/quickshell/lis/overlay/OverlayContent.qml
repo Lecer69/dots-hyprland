@@ -11,6 +11,8 @@ Item {
     property bool showMic: true
     property bool showMicAlways: true
     property bool showNotifications: true
+    property bool recording: false
+    property bool showRecording: true
     property bool vertical: false
     property bool flip: false
     property int lineWidth: 120
@@ -20,14 +22,16 @@ Item {
     readonly property real s: Math.max(0.05, root.uiScale / 100)
     readonly property real micSize: Math.max(8, Math.round(20 * root.s))
     readonly property real notifSize: Math.max(8, Math.round(18 * root.s))
+    readonly property real recordSize: Math.max(8, Math.round(18 * root.s))
     readonly property real countSize: Math.max(9, Math.round(13 * root.s))
     readonly property real lineThickness: Math.max(2, Math.round(4 * root.s))
     readonly property real gap: Math.max(2, Math.round(6 * root.s))
     readonly property real iconSpacing: Math.max(4, Math.round(10 * root.s))
     readonly property bool micVisible: root.showMic && (root.preview || root.showMicAlways || root.micMuted)
     readonly property bool notifVisible: root.showNotifications && (root.preview || root.unread > 0)
-    readonly property bool hasIcons: root.micVisible || root.notifVisible
-    readonly property int iconCount: (root.micVisible ? 1 : 0) + (root.notifVisible ? 1 : 0)
+    readonly property bool recordVisible: root.showRecording && (root.preview || root.recording)
+    readonly property bool hasIcons: root.micVisible || root.notifVisible || root.recordVisible
+    readonly property int iconCount: (root.micVisible ? 1 : 0) + (root.notifVisible ? 1 : 0) + (root.recordVisible ? 1 : 0)
     // Fewer statuses take less of the line: 35%, 65%, then full
     readonly property real lineFactor: root.iconCount === 0 ? 0.35 : root.iconCount === 1 ? 0.65 : 1
     readonly property real lineLength: Math.max(12, Math.round(root.lineWidth * root.s * root.lineFactor))
@@ -78,6 +82,10 @@ Item {
                 badgeSpacing: Math.max(2, Math.round(4 * root.s))
                 countText: root.preview ? "1" : (root.unread > 99 ? "99+" : String(root.unread))
             }
+            OverlayRecordIcon {
+                visible: root.recordVisible
+                iconSize: root.recordSize
+            }
         }
 
         Rectangle {
@@ -120,6 +128,10 @@ Item {
                 textSize: root.countSize
                 badgeSpacing: Math.max(2, Math.round(4 * root.s))
                 countText: root.preview ? "1" : (root.unread > 99 ? "99+" : String(root.unread))
+            }
+            OverlayRecordIcon {
+                visible: root.recordVisible
+                iconSize: root.recordSize
             }
         }
 

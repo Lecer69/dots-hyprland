@@ -138,6 +138,306 @@ case "$1" in
 
         echo "lis mirrors: done (${selected:-0} mirror(s), backup at /etc/pacman.d/mirrorlist.bak)"
         ;;
+    cursor)
+        shift
+        theme=""
+        pack=""
+        static=0
+        force=0
+        while [ "$#" -gt 0 ]; do
+            case "$1" in
+                --static|-s) static=1 ;;
+                --force|-f) force=1 ;;
+                --help|-h)
+                    echo "Usage: lis cursor <theme> <pack.zip|folder|install.inf> [--static] [--force]"
+                    exit 0
+                    ;;
+                --*)
+                    echo "lis cursor: unknown option: $1" >&2
+                    exit 1
+                    ;;
+                *)
+                    if [ -z "$theme" ]; then
+                        theme="$1"
+                    elif [ -z "$pack" ]; then
+                        pack="$1"
+                    else
+                        echo "lis cursor: too many arguments" >&2
+                        exit 1
+                    fi
+                    ;;
+            esac
+            shift
+        done
+
+        if [ -z "$theme" ] || [ -z "$pack" ]; then
+            echo "Usage: lis cursor <theme> <pack.zip|folder|install.inf> [--static] [--force]" >&2
+            exit 1
+        fi
+        if [[ "$theme" == .* || "$theme" == */* || "$theme" == *[[:cntrl:]]* ]]; then
+            echo "lis cursor: invalid theme name: $theme" >&2
+            exit 1
+        fi
+        if [ ! -e "$pack" ]; then
+            echo "lis cursor: no such file or folder: $pack" >&2
+            exit 1
+        fi
+
+        dest="$HOME/.local/share/icons/$theme"
+        if [ -d "$pack" ] && [ "$(realpath -m "$pack")" = "$(realpath -m "$dest")" ]; then
+            mkdir -p "$dest"
+            if [ ! -f "$dest/index.theme" ]; then
+                printf '[Icon Theme]\nName=%s\nComment=My cursor theme\n' "$theme" > "$dest/index.theme"
+            fi
+            echo "lis cursor: $theme is registered at $dest"
+            exit 0
+        fi
+        if [ -e "$dest" ] && [ "$force" -ne 1 ]; then
+            echo "lis cursor: theme '$theme' already exists at $dest (use --force to replace)" >&2
+            exit 1
+        fi
+
+        mkdir -p "$HOME/.local/share/icons" || exit 1
+        work=$(mktemp -d "$HOME/.local/share/icons/.lis-cursor.XXXXXX") || exit 1
+        trap 'rm -rf "$work"' EXIT
+        stage="$work/theme"
+        inf=""
+        root=""
+
+        if [ -d "$pack" ]; then
+            root=$(realpath "$pack")
+        else
+            case "${pack,,}" in
+                *.zip)
+                    if ! command -v unzip >/dev/null 2>&1; then
+                        echo "lis cursor: unzip is not installed" >&2
+                        exit 1
+                    fi
+                    mkdir -p "$work/unpack"
+                    if ! unzip -q "$pack" -d "$work/unpack"; then
+                        echo "lis cursor: couldn't extract $pack" >&2
+                        exit 1
+                    fi
+                    root="$work/unpack"
+                    ;;
+                *.inf)
+                    inf="$pack"
+                    ;;
+                *)
+                    echo "lis cursor: expected a .zip, a folder, or an install.inf: $pack" >&2
+                    exit 1
+                    ;;
+            esac
+        fi
+
+        if [ -z "$inf" ]; then
+            infs=()
+            mapfile -d '' infs < <(find "$root" -type f -iname 'install.inf' -print0)
+            windows_inf=""
+            static_inf=""
+            ani_inf=""
+            cur_inf=""
+            for f in "${infs[@]}"; do
+                case "${f,,}" in
+                    windows/install.inf|*/windows/install.inf)
+                        [ -z "$windows_inf" ] && windows_inf="$f"
+                        ;;
+                    static/install.inf|*/static/install.inf)
+                        [ -z "$static_inf" ] && static_inf="$f"
+                        ;;
+                esac
+                if grep -qi '\.ani' "$f" 2>/dev/null; then
+                    [ -z "$ani_inf" ] && ani_inf="$f"
+                fi
+                if grep -qi '\.cur' "$f" 2>/dev/null; then
+                    [ -z "$cur_inf" ] && cur_inf="$f"
+                fi
+            done
+            if [ "$static" -eq 1 ]; then
+                inf="${static_inf:-$cur_inf}"
+                if [ -z "$inf" ]; then
+                    echo "lis cursor: no Static/install.inf or static .cur pack found in $pack" >&2
+                    exit 1
+                fi
+            else
+                inf="${windows_inf:-$ani_inf}"
+                if [ -z "$inf" ]; then
+                    inf="${static_inf:-$cur_inf}"
+                fi
+                if [ -z "$inf" ] && [ "${#infs[@]}" -gt 0 ]; then
+                    inf="${infs[0]}"
+                fi
+            fi
+        fi
+
+        mkdir -p "$stage"
+        if [ -n "$inf" ]; then
+            if ! command -v win2xcurtheme >/dev/null 2>&1; then
+                if command -v pipx >/dev/null 2>&1; then
+                    echo "lis cursor: installing win2xcur with pipx..."
+                    if ! pipx install win2xcur; then
+                        echo "lis cursor: pipx install win2xcur failed" >&2
+                        exit 1
+                    fi
+                    PATH="$HOME/.local/bin:$PATH"
+                    export PATH
+                fi
+            fi
+            if ! command -v win2xcurtheme >/dev/null 2>&1; then
+                echo "lis cursor: win2xcurtheme is missing; install it with: pipx install win2xcur" >&2
+                exit 1
+            fi
+            mkdir -p "$stage/cursors" "$work/native"
+            if ! win2xcurtheme "$inf" -o "$work/native"; then
+                echo "lis cursor: couldn't convert cursor pack from $inf" >&2
+                exit 1
+            fi
+            base_size=$(python3 - "$work/native/default" <<'PY'
+import struct
+import sys
+
+with open(sys.argv[1], "rb") as f:
+    data = f.read()
+magic, header_size, version, count = struct.unpack_from("<4sIII", data, 0)
+if magic != b"Xcur" or count < 1:
+    raise SystemExit(1)
+chunk_type, subtype, position = struct.unpack_from("<III", data, 16)
+if chunk_type != 0xFFFD0002 or subtype <= 0:
+    raise SystemExit(1)
+print(subtype)
+PY
+)
+            if ! [[ "$base_size" =~ ^[0-9]+$ ]] || [ "$base_size" -lt 1 ]; then
+                echo "lis cursor: couldn't read the converted cursor size" >&2
+                exit 1
+            fi
+
+            mapfile -t sizes < <(printf '%s\n' "$base_size" 32 48 64 | sort -nu)
+            dirs=()
+            for target in "${sizes[@]}"; do
+                if [ "$target" -eq "$base_size" ]; then
+                    dirs+=("$work/native")
+                    continue
+                fi
+                target_dir="$work/size_$target"
+                mkdir -p "$target_dir"
+                scale=$(awk -v t="$target" -v b="$base_size" 'BEGIN { printf "%.12g", t / b }')
+                if ! win2xcurtheme "$inf" -o "$target_dir" --scale "$scale"; then
+                    echo "lis cursor: couldn't convert cursor pack at ${target}px from $inf" >&2
+                    exit 1
+                fi
+                dirs+=("$target_dir")
+            done
+
+            if ! python3 - "$stage/cursors" "${sizes[@]}" "${dirs[@]}" <<'PY'
+import os
+import struct
+import sys
+
+out_dir = sys.argv[1]
+count = (len(sys.argv) - 2) // 2
+sizes = [int(v) for v in sys.argv[2:2 + count]]
+folders = sys.argv[2 + count:]
+FILE_HEADER = struct.Struct("<4sIII")
+TOC_ENTRY = struct.Struct("<III")
+IMAGE_HEADER = struct.Struct("<IIIIIIIII")
+IMAGE_TYPE = 0xFFFD0002
+
+
+def read_chunks(path, nominal):
+    with open(path, "rb") as f:
+        data = f.read()
+    magic, header_size, version, entries = FILE_HEADER.unpack_from(data, 0)
+    if magic != b"Xcur" or version != 0x10000:
+        raise ValueError(f"not an Xcursor file: {path}")
+    chunks = []
+    for i in range(entries):
+        chunk_type, subtype, pos = TOC_ENTRY.unpack_from(data, 16 + i * 12)
+        fields = IMAGE_HEADER.unpack_from(data, pos)
+        size, actual_type, chunk_nominal, version, width, height, xhot, yhot, delay = fields
+        if chunk_type != IMAGE_TYPE or actual_type != IMAGE_TYPE:
+            raise ValueError(f"unsupported Xcursor chunk in {path}")
+        if width != nominal or height != nominal:
+            raise ValueError(f"{path}: expected {nominal}px, got {width}x{height}")
+        length = size + width * height * 4
+        chunk = bytearray(data[pos:pos + length])
+        struct.pack_into("<I", chunk, 8, nominal)
+        chunks.append((chunk_type, nominal, bytes(chunk)))
+    return chunks
+
+
+os.makedirs(out_dir, exist_ok=True)
+for name in sorted(os.listdir(folders[0])):
+    first = os.path.join(folders[0], name)
+    out = os.path.join(out_dir, name)
+    if os.path.islink(first):
+        link = os.readlink(first)
+        if os.path.lexists(out):
+            os.remove(out)
+        os.symlink(link, out)
+        continue
+    if not os.path.isfile(first):
+        continue
+    chunks = []
+    for size, folder in zip(sizes, folders):
+        chunks.extend(read_chunks(os.path.join(folder, name), size))
+    offset = 16 + len(chunks) * 12
+    toc = bytearray()
+    body = bytearray()
+    for chunk_type, nominal, chunk in chunks:
+        toc.extend(TOC_ENTRY.pack(chunk_type, nominal, offset))
+        body.extend(chunk)
+        offset += len(chunk)
+    with open(out, "wb") as f:
+        f.write(FILE_HEADER.pack(b"Xcur", 16, 0x10000, len(chunks)))
+        f.write(toc)
+        f.write(body)
+PY
+            then
+                echo "lis cursor: couldn't merge the cursor sizes" >&2
+                exit 1
+            fi
+        else
+            cursor_dir=""
+            if [ -d "$root/cursors" ]; then
+                cursor_dir="$root"
+            else
+                found=$(find "$root" -type d -name cursors -print -quit)
+                if [ -n "$found" ]; then
+                    cursor_dir=$(dirname "$found")
+                fi
+            fi
+            if [ -z "$cursor_dir" ]; then
+                echo "lis cursor: no install.inf or cursors/ folder found in $pack" >&2
+                exit 1
+            fi
+            if ! cp -a "$cursor_dir/." "$stage/"; then
+                echo "lis cursor: couldn't copy the Xcursor theme from $cursor_dir" >&2
+                exit 1
+            fi
+        fi
+
+        printf '[Icon Theme]\nName=%s\nComment=My cursor theme\n' "$theme" > "$stage/index.theme" || exit 1
+
+        if [ -e "$dest" ]; then
+            mv "$dest" "$work/old" || exit 1
+        fi
+        if ! mv "$stage" "$dest"; then
+            if [ -e "$work/old" ]; then
+                mv "$work/old" "$dest"
+            fi
+            echo "lis cursor: couldn't install to $dest" >&2
+            exit 1
+        fi
+
+        echo "lis cursor: installed '$theme' at $dest"
+        if command -v inspectcur >/dev/null 2>&1 && [ -f "$dest/cursors/default" ]; then
+            sizes=$(inspectcur "$dest/cursors/default" 2>/dev/null | sed -n 's/.*nominal size \([0-9][0-9]*\).*/\1/p' | sort -nu | tr '\n' ' ' | sed 's/ $//')
+            if [ -n "$sizes" ]; then
+                echo "lis cursor: default cursor nominal sizes: $sizes"
+            fi
+        fi
+        ;;
     *)
         echo "Usage:"
         echo "  lis 7z <archive> <folder_or_file> ==> Compress folders or files"
@@ -147,5 +447,6 @@ case "$1" in
         echo "  lis reboot ==> Safely reboots"
         echo "  lis mirrors ==> Update pacman mirrorlist with reflector"
         echo "      env: LIS_MIRROR_COUNTRY='us,de' LIS_MIRROR_AMOUNT=20"
+        echo "  lis cursor <theme> <pack.zip|folder|install.inf> [--static] [--force] ==> Install a cursor theme"
         ;;
 esac

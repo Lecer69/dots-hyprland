@@ -31,12 +31,14 @@ import qs.bluetooth
 import qs.audio
 import qs.taskmanager
 import qs.displays
+import qs.wallpaper
 import qs.osu
 import qs.hypridle
 import qs.desktop
 import qs.notes
 import qs.goals
 import qs.screenshot
+import qs.clip
 import qs.leftsidebar
 import qs.phone
 import qs.proton
@@ -46,6 +48,9 @@ import qs.warning
 
 ShellRoot {
     id: root
+
+    WallpaperLayer {
+    }
 
     // Kept across hot reloads, which would otherwise lock the screen again
     PersistentProperties {
@@ -75,6 +80,9 @@ ShellRoot {
 
     property ScreenLock screenLock: ScreenLock {
     }
+
+    // Starts at boot, so the cursor settings are written and watched even before Settings opens
+    readonly property var cursorService: CursorService
 
     // Nothing shows until the boot lock actually covers the screens, so no frame of bar before it
     readonly property bool bootLocking: Quickshell.env("ON_HYPRSTART") === "true"
@@ -190,6 +198,13 @@ ShellRoot {
         id: displaysWindow
     }
 
+    WallpaperWindow {
+        id: wallpaperWindow
+    }
+
+    WallpaperSlideshow {
+    }
+
     PhoneWindow {
         id: phoneWindow
         onSettingsRequested: settingsWindow.shown = true
@@ -226,6 +241,10 @@ ShellRoot {
 
     ReminderWindow {
         id: reminderWindow
+    }
+
+    ClipWindow {
+        id: clipWindow
     }
 
     PowerDialog {
