@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Widgets
@@ -18,6 +19,7 @@ Item {
     signal filesDropped(var paths)
     signal importRequested()
     signal folderImportRequested()
+    signal removeRequested(string path)
 
     readonly property var filtered: {
         const out = [];
@@ -46,6 +48,24 @@ Item {
         const entry = root.filtered[grid.currentIndex];
         if (entry)
             root.chooseEntry(entry);
+    }
+
+    function scrollPage(direction: int): void {
+        const count = root.filtered.length;
+        if (count === 0)
+            return;
+        const maxY = Math.max(0, grid.contentHeight - grid.height);
+        if (maxY <= 0)
+            return;
+        const from = pageScroll.running ? pageScroll.to : grid.contentY;
+        const targetY = Math.max(0, Math.min(maxY, from + direction * grid.height * 0.9));
+        const cols = Math.max(1, Math.floor(grid.width / grid.cellWidth));
+        const firstRow = Math.max(0, Math.round(targetY / grid.cellHeight));
+        const col = Math.max(0, grid.currentIndex % cols);
+        grid.currentIndex = Math.max(0, Math.min(count - 1, firstRow * cols + col));
+        pageScroll.stop();
+        pageScroll.to = targetY;
+        pageScroll.start();
     }
 
     function focusFirst(): void {
@@ -142,11 +162,23 @@ Item {
                 objectProp: "path"
             }
 
+            NumberAnimation {
+                id: pageScroll
+
+                target: grid
+                property: "contentY"
+                duration: 160
+                easing.type: Easing.OutCubic
+            }
+
             GridView {
                 id: grid
 
                 anchors.fill: parent
-                anchors.margins: 6
+                anchors.leftMargin: 6
+                anchors.topMargin: 6
+                anchors.bottomMargin: 6
+                anchors.rightMargin: 10
                 model: gridModel
                 cellWidth: Math.max(84, Math.floor(width / Math.max(1, Math.floor(width / 104))))
                 cellHeight: 92
@@ -231,6 +263,67 @@ Item {
                             root.chooseEntry(tile.modelData);
                         }
                     }
+
+                    Rectangle {
+                        id: removeButton
+
+                        anchors.top: thumb.top
+                        anchors.right: thumb.right
+                        anchors.topMargin: 3
+                        anchors.rightMargin: 3
+                        width: 18
+                        height: 18
+                        radius: 9
+                        z: 2
+                        color: removeArea.containsMouse ? "#f08080" : "#e06c6c"
+                        opacity: tile.hovered || tile.focused || removeArea.containsMouse ? 1 : 0.85
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "×"
+                            color: "#ffffff"
+                            font.pixelSize: 13
+                            font.weight: Font.Bold
+                        }
+
+                        MouseArea {
+                            id: removeArea
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.removeRequested(tile.modelData.path)
+                        }
+                    }
+                }
+            }
+
+            ScrollBar {
+                id: vbar
+
+                anchors.top: grid.top
+                anchors.bottom: grid.bottom
+                anchors.right: parent.right
+                anchors.rightMargin: 3
+                width: 6
+                padding: 1
+                orientation: Qt.Vertical
+                policy: ScrollBar.AlwaysOn
+                visible: grid.contentHeight > grid.height + 1
+                size: Math.min(1, grid.visibleArea.heightRatio)
+                position: grid.visibleArea.yPosition
+                onPositionChanged: {
+                    if (pressed)
+                        grid.contentY = Math.max(0, Math.min(grid.contentHeight - grid.height, position * grid.contentHeight));
+                }
+
+                background: Rectangle {
+                    color: "transparent"
+                }
+                contentItem: Rectangle {
+                    implicitWidth: 4
+                    radius: 2
+                    color: vbar.pressed ? Theme.text : (vbar.hovered ? Theme.textDim : Theme.adapt("#3a3a3a"))
                 }
             }
 

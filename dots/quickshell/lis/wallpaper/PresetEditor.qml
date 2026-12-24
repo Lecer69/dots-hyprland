@@ -162,6 +162,8 @@ Scope {
     readonly property string statusText: {
         if (root._status !== "")
             return root._status;
+        if (WallpaperService.error !== "")
+            return WallpaperService.error;
         if (root.missingScreens.length > 0) {
             const names = root.missingScreens.map(s => s.name);
             if (names.length === 1)
@@ -174,7 +176,7 @@ Scope {
         }
         return "Changes save automatically · Ctrl+Z to revert";
     }
-    readonly property bool statusIsError: root._status !== ""
+    readonly property bool statusIsError: root._status !== "" || WallpaperService.error !== ""
 
     function loadEntry(entry: var, pickFocused: bool): void {
         root._saving = false;
@@ -458,8 +460,27 @@ Scope {
         }
         root.deleteArmed = false;
         disarm.stop();
-        WallpaperService.deletePreset(root.editing.path);
-        root._finishClose("");
+        const deletedPath = root.editing.path;
+        const presets = WallpaperService.presets;
+        const index = presets.findIndex(e => e.path === deletedPath);
+        const remaining = presets.filter(e => e.path !== deletedPath);
+        const next = remaining.length > 0 ? remaining[Math.min(Math.max(index, 0), remaining.length - 1)] : null;
+        WallpaperService.deletePreset(deletedPath);
+        root.loadEntry(next, false);
+    }
+
+    function removeImage(path: string): void {
+        if (path === "" || root.picking)
+            return;
+        const clean = WallpaperService.expandPath(path);
+        const used = Object.values(root.wallpapers).some(p =>
+            typeof p === "string" && WallpaperService.expandPath(p) === clean);
+        if (used) {
+            root._status = "Image is in use by this preset";
+            return;
+        }
+        root._status = "";
+        WallpaperService.removeMedia([path]);
     }
 
     function chooseFor(monitor: string): void {
@@ -691,6 +712,18 @@ Scope {
             sequences: ["Ctrl+Z"]
             enabled: root.opened && !root.picking && root.dirty
             onActivated: root.revert()
+        }
+
+        Shortcut {
+            sequences: ["PgUp"]
+            enabled: root.opened && !root.picking
+            onActivated: libraryGrid.scrollPage(-1)
+        }
+
+        Shortcut {
+            sequences: ["PgDown"]
+            enabled: root.opened && !root.picking
+            onActivated: libraryGrid.scrollPage(1)
         }
 
         MouseArea {
@@ -1338,6 +1371,7 @@ Scope {
                         }
                         onImportRequested: root.pickFiles()
                         onFolderImportRequested: root.pickFolder()
+                        onRemoveRequested: path => root.removeImage(path)
                     }
                 }
             }

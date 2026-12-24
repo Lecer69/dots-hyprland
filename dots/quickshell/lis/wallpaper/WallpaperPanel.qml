@@ -12,7 +12,7 @@ Item {
     property string screenName: ""
     readonly property bool picking: presetEditor.picking
     readonly property Item initialFocus: carousel
-    readonly property var presets: WallpaperService.presets
+    readonly property var presets: WallpaperService.enabledPresets
     readonly property var media: WallpaperService.media
     readonly property string targetMonitor: root.screenName !== ""
         ? root.screenName
@@ -374,9 +374,12 @@ Item {
                 root.goToIndex(index, false);
                 root.applyNow();
                 root._pendingEditorPath = "";
+            } else if (WallpaperService.presets.some(e => e.path === path && e.enabled === false)) {
+                root._pendingEditorPath = "";
+                root.syncSelectionFromCurrent();
             } else {
                 root._pendingEditorPath = path;
-                }
+            }
         } else {
             root._pendingEditorPath = "";
             root.syncSelectionFromCurrent();
@@ -487,11 +490,15 @@ Item {
         if (!root.shown || root.presetEditorOpen)
             return;
         if (root._pendingEditorPath !== "") {
-            const index = root.presets.findIndex(e => e.path === root._pendingEditorPath);
+            const pendingPath = root._pendingEditorPath;
+            const index = root.presets.findIndex(e => e.path === pendingPath);
             if (index >= 0) {
                 root._pendingEditorPath = "";
                 root.goToIndex(index, false);
                 root.applyNow();
+            } else if (WallpaperService.presets.some(e => e.path === pendingPath && e.enabled === false)) {
+                root._pendingEditorPath = "";
+                root.syncSelectionFromCurrent();
             }
             return;
         }
@@ -747,7 +754,6 @@ Item {
                 readonly property bool missingFile: cardPath !== "" && WallpaperService.isMissing(cardPath)
                 readonly property bool noWallpaper: cardPath === ""
                 readonly property bool isImage: !entry.preset
-                readonly property bool disabledPreset: entry.preset && entry.enabled === false
                 readonly property bool isCurrent: root.mode === "presets"
                     ? (root._snapshotPresetPath !== "" && entry.path === root._snapshotPresetPath)
                     : (root._snapshotTargetPath !== "" && WallpaperService.expandPath(entry.path) === root._snapshotTargetPath)
@@ -892,29 +898,6 @@ Item {
                         color: Theme.textDim
                         font.pixelSize: 8
                         font.weight: Font.Medium
-                    }
-                }
-
-                Rectangle {
-                    visible: card.disabledPreset
-                    anchors.top: parent.top
-                    anchors.topMargin: card.badgeTop
-                    anchors.left: parent.left
-                    anchors.leftMargin: card.badgeSafe + (card.badgeTop + card.badgeHeight) * root.skewRatio
-                    width: 18
-                    height: card.badgeHeight
-                    radius: 3
-                    color: Theme.panel
-                    opacity: 0.9
-                    border.width: 1
-                    border.color: Theme.border
-
-                    Text {
-                        anchors.centerIn: parent
-                        text: "OFF"
-                        color: Theme.textDim
-                        font.pixelSize: 8
-                        font.weight: Font.DemiBold
                     }
                 }
 
