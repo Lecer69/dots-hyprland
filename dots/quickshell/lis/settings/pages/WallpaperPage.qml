@@ -15,7 +15,7 @@ ScrollView {
     contentWidth: availableWidth
 
     readonly property var settings: SettingsData.s.wallpaper ?? ({})
-    readonly property var presetTitles: WallpaperService.presets.map(e => e.title)
+    readonly property var presetTitles: WallpaperService.enabledPresets.map(e => e.title)
     readonly property var selectedSlideshow: {
         const list = root.settings.slideshowPresets ?? [];
         if (!Array.isArray(list))
@@ -110,7 +110,7 @@ ScrollView {
         SettingRow {
             label: "Shuffle on a Timer"
             description: "Picks a random preset every so often, paused while fullscreen"
-            available: WallpaperService.presets.length > 0
+            available: WallpaperService.enabledPresets.length > 0
             ToggleSwitch {
                 checked: root.settings.slideshowEnabled ?? false
                 onToggled: v => SettingsData.s.wallpaper.slideshowEnabled = v
@@ -118,7 +118,7 @@ ScrollView {
         }
         SettingRow {
             label: "Interval"
-            available: (root.settings.slideshowEnabled ?? false) && WallpaperService.presets.length > 0
+            available: (root.settings.slideshowEnabled ?? false) && WallpaperService.enabledPresets.length > 0
             IntSlider {
                 from: 1; to: 120; stepSize: 1; suffix: " min"
                 value: root.settings.slideshowMinutes ?? 15
@@ -127,13 +127,15 @@ ScrollView {
         }
         SettingRow {
             label: "No Presets"
-            description: "Create a preset in the wallpaper selector first"
-            available: (root.settings.slideshowEnabled ?? false) && WallpaperService.presets.length === 0
+            description: WallpaperService.presets.length > 0
+                ? "Enable a preset in the wallpaper selector first"
+                : "Create a preset in the wallpaper selector first"
+            available: (root.settings.slideshowEnabled ?? false) && WallpaperService.enabledPresets.length === 0
         }
 
         Repeater {
             model: ScriptModel {
-                values: (root.settings.slideshowEnabled ?? false) ? WallpaperService.presets : []
+                values: (root.settings.slideshowEnabled ?? false) ? WallpaperService.enabledPresets : []
                 objectProp: "path"
             }
 

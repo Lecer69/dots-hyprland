@@ -203,7 +203,11 @@ def read_preset(path):
     for monitor, wallpaper in wallpapers.items():
         if isinstance(monitor, str) and isinstance(wallpaper, str) and wallpaper:
             clean[monitor] = expand(wallpaper)
-    return {"name": name.strip(), "wallpapers": clean}
+    return {
+        "name": name.strip(),
+        "wallpapers": clean,
+        "enabled": data.get("enabled", True) is not False,
+    }
 
 
 def preview_key(source):
@@ -463,6 +467,7 @@ def scan():
                 "name": name,
                 "title": preset["name"],
                 "preset": True,
+                "enabled": preset["enabled"],
                 "wallpapers": preset["wallpapers"],
                 "missing": missing,
                 "mtime": mtime,
@@ -539,6 +544,19 @@ def scan():
 def add(paths):
     os.makedirs(LIB_DIR, exist_ok=True)
     lib_real = os.path.realpath(LIB_DIR)
+    candidates = []
+    for source in paths:
+        src = expand(source)
+        if not src:
+            continue
+        if os.path.isdir(src):
+            for folder, dirs, files in os.walk(src):
+                dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+                for name in sorted(files):
+                    if os.path.splitext(name)[1].lower() in MEDIA_EXTS:
+                        candidates.append(os.path.join(folder, name))
+        elif os.path.isfile(src):
+            candidates.append(src)
     existing_by_size = {}
     hash_cache = {}
     for path in media_files():
@@ -556,7 +574,7 @@ def add(paths):
         return hash_cache[path]
 
     added = []
-    for source in paths:
+    for source in candidates:
         src = expand(source)
         if not os.path.isfile(src):
             continue
@@ -613,12 +631,22 @@ def previews_command(args):
 
 def save_preset(args):
     old_path = ""
-    if args and args[0] == "--old":
-        if len(args) < 2:
-            print("missing --old path", file=sys.stderr)
-            return 2
-        old_path = args[1]
-        args = args[2:]
+    enabled = None
+    while args and args[0].startswith("--"):
+        if args[0] == "--old":
+            if len(args) < 2:
+                print("missing --old path", file=sys.stderr)
+                return 2
+            old_path = args[1]
+            args = args[2:]
+        elif args[0] == "--disabled":
+            enabled = False
+            args = args[1:]
+        elif args[0] == "--enabled":
+            enabled = True
+            args = args[1:]
+        else:
+            break
     if len(args) < 1:
         print("missing preset name", file=sys.stderr)
         return 2
@@ -640,7 +668,12 @@ def save_preset(args):
         if not same_old:
             print("Another preset is called " + name, file=sys.stderr)
             return 3
-    write_json(dst, {"name": name, "wallpapers": wallpapers})
+    if enabled is None:
+        prior = read_preset(dst)
+        if prior is None and old_path:
+            prior = read_preset(old_path)
+        enabled = True if prior is None else prior.get("enabled", True) is not False
+    write_json(dst, {"name": name, "wallpapers": wallpapers, "enabled": bool(enabled)})
     if old_path and os.path.realpath(old_path) != os.path.realpath(dst):
         if os.path.dirname(os.path.realpath(old_path)) == os.path.realpath(LIB_DIR) and old_path.endswith(".json"):
             try:

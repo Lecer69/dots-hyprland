@@ -27,6 +27,10 @@ Scope {
     property var _afterSave: null
     property string _saveKind: "edit"
     property var _dupMap: ({})
+    property bool _enabled: true
+    property bool _initialEnabled: true
+    property bool _applyImported: true
+    property bool _pickerFolder: false
     property string _initialName: ""
     property var _initialWallpapers: ({})
     property bool _createdInSession: false
@@ -54,6 +58,7 @@ Scope {
                 path: "",
                 title: title === "" ? "Untitled preset" : title,
                 untitled: title === "",
+                enabled: root._enabled,
                 wallpapers: root.wallpapers
             });
         }
@@ -65,6 +70,7 @@ Scope {
                 path: entry.path,
                 title: selected ? (nameInput.text.trim() || entry.title) : entry.title,
                 untitled: false,
+                enabled: selected ? root._enabled : entry.enabled !== false,
                 wallpapers: selected ? root.wallpapers : (entry.wallpapers ?? {})
             });
         }
@@ -73,6 +79,7 @@ Scope {
                 path: root.editing.path,
                 title: nameInput.text.trim() || root.editing.title || "",
                 untitled: false,
+                enabled: root._enabled,
                 wallpapers: root.wallpapers
             });
         }
@@ -143,14 +150,14 @@ Scope {
         return out;
     }
 
-    function _sig(name: string, map: var): string {
+    function _sig(name: string, map: var, enabled: bool): string {
         const clean = (name ?? "").trim();
         const keys = Object.keys(map ?? {}).filter(k => typeof map[k] === "string" && map[k] !== "").sort();
-        return clean + "|" + keys.map(k => k + "=" + map[k]).join("|");
+        return clean + "|" + (enabled ? "on" : "off") + "|" + keys.map(k => k + "=" + map[k]).join("|");
     }
 
-    readonly property bool dirty: root._sig(nameInput.text, root.wallpapers) !== root._sig(root._initialName, root._initialWallpapers)
-    readonly property bool _unsaved: root._sig(nameInput.text, root.wallpapers) !== root._savedSig
+    readonly property bool dirty: root._sig(nameInput.text, root.wallpapers, root._enabled) !== root._sig(root._initialName, root._initialWallpapers, root._initialEnabled)
+    readonly property bool _unsaved: root._sig(nameInput.text, root.wallpapers, root._enabled) !== root._savedSig
 
     readonly property string statusText: {
         if (root._status !== "")
@@ -183,11 +190,13 @@ Scope {
         root._dragOver = "";
         root._createdInSession = false;
         root.editing = entry ?? null;
+        root._enabled = entry?.enabled !== false;
+        root._initialEnabled = root._enabled;
         nameInput.text = entry ? (entry.title ?? "") : "";
         root.wallpapers = root._buildWallpapers(entry);
         root._initialName = nameInput.text;
         root._initialWallpapers = Object.assign({}, root.wallpapers);
-        root._savedSig = root._sig(nameInput.text, root.wallpapers);
+        root._savedSig = root._sig(nameInput.text, root.wallpapers, root._enabled);
         if (pickFocused || !root.screens.some(s => s.name === root.selectedMonitor)) {
             const targetName = root.targetScreen?.name ?? "";
             const focused = Hyprland.focusedMonitor?.name ?? "";
@@ -230,9 +239,16 @@ Scope {
         root._saveKind = "edit";
         root._saving = true;
         root._afterSave = after ?? null;
-        root._saveSig = root._sig(name, map);
+        root._saveSig = root._sig(name, map, root._enabled);
         root._status = "";
-        WallpaperService.savePresetSilent(name, map, root.editing?.path ?? "");
+        WallpaperService.savePresetSilent(name, map, root.editing?.path ?? "", root._enabled);
+    }
+
+    function toggleEnabled(): void {
+        root._enabled = !root._enabled;
+        root._status = "";
+        if (!root.isNew)
+            root._autosave();
     }
 
     function _trySave(after: var): bool {
@@ -302,6 +318,7 @@ Scope {
             return;
         nameInput.text = root._initialName;
         root.wallpapers = Object.assign({}, root._initialWallpapers);
+        root._enabled = root._initialEnabled;
         root._status = "";
         root._dragSource = "";
         root._dragOver = "";
@@ -312,7 +329,7 @@ Scope {
             root._saving = false;
             root._afterSave = null;
             root._saveKind = "edit";
-            root._savedSig = root._sig(root._initialName, root.wallpapers);
+            root._savedSig = root._sig(root._initialName, root.wallpapers, root._initialEnabled);
             return;
         }
         if (root._saving)
@@ -424,9 +441,9 @@ Scope {
             root._dupMap = map;
             root._saving = true;
             root._afterSave = null;
-            root._saveSig = root._sig(copyName, map);
+            root._saveSig = root._sig(copyName, map, root._enabled);
             root._status = "";
-            WallpaperService.savePresetSilent(copyName, map, "");
+            WallpaperService.savePresetSilent(copyName, map, "", root._enabled);
         };
         root._trySave(proceed);
     }
@@ -455,16 +472,29 @@ Scope {
     function pickFiles(): void {
         if (root.picking)
             return;
+        root._pickerFolder = false;
         root._pendingImportMonitor = root.selectedMonitor;
         root._pickerStarting = true;
+        picker.command = ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Choose wallpapers", "wallpaper"];
         picker.running = true;
     }
 
-    function importPaths(paths: var): void {
+    function pickFolder(): void {
+        if (root.picking)
+            return;
+        root._pickerFolder = true;
+        root._pendingImportMonitor = "";
+        root._pickerStarting = true;
+        picker.command = ["python3", Quickshell.shellPath("scripts/pick-image.py"), "Import a folder of wallpapers", "folder"];
+        picker.running = true;
+    }
+
+    function importPaths(paths: var, apply: bool): void {
         if (!paths || paths.length === 0)
             return;
         root._importing = true;
-        if (root._pendingImportMonitor === "")
+        root._applyImported = apply;
+        if (apply && root._pendingImportMonitor === "")
             root._pendingImportMonitor = root.selectedMonitor;
         WallpaperService.addMedia(paths);
     }
@@ -521,6 +551,7 @@ Scope {
                     path: newPath,
                     title: savedName,
                     preset: true,
+                    enabled: root._enabled,
                     wallpapers: Object.assign({}, root._dupMap)
                 };
                 root.loadEntry(entry, false);
@@ -536,6 +567,7 @@ Scope {
                     path: newPath,
                     title: savedName,
                     preset: true,
+                    enabled: root._enabled,
                     wallpapers: root._cleanMap()
                 };
                 if (wasNew)
@@ -565,8 +597,17 @@ Scope {
                 return;
             root._importing = false;
             const monitor = root._pendingImportMonitor;
+            const apply = root._applyImported;
             root._pendingImportMonitor = "";
-            if (root.opened && paths && paths.length > 0 && monitor !== "") {
+            root._applyImported = true;
+            if (!root.opened)
+                return;
+            if (!paths || paths.length === 0) {
+                if (!apply)
+                    root._status = "No images in that folder";
+                return;
+            }
+            if (apply && monitor !== "") {
                 root.setWallpaperFor(monitor, paths[0]);
                 Qt.callLater(() => {
                     if (root.opened && !root.picking)
@@ -592,11 +633,18 @@ Scope {
             root._pickerStarting = false;
             if (code === 0) {
                 const paths = pickerOut.text.split("\n").map(s => s.trim()).filter(s => s !== "");
-                if (paths.length > 0)
-                    root.importPaths(paths);
+                if (paths.length > 0) {
+                    if (root._pickerFolder)
+                        root.importPaths([paths[0]], false);
+                    else
+                        root.importPaths(paths, true);
+                }
+                root._pickerFolder = false;
             } else if (code === 1) {
+                root._pickerFolder = false;
                 root._status = "";
             } else {
+                root._pickerFolder = false;
                 console.warn("[wallpaper] file chooser failed:", pickerErr.text.trim());
                 root._status = "Couldn't open the file chooser";
             }
@@ -793,14 +841,28 @@ Scope {
 
                                                 Item { Layout.fillHeight: true }
 
-                                                Text {
+                                                RowLayout {
                                                     Layout.fillWidth: true
-                                                    text: presetWrap.modelData.title
-                                                    textFormat: Text.PlainText
-                                                    elide: Text.ElideRight
-                                                    color: presetWrap.modelData.untitled ? Theme.adapt("#808080") : Theme.text
-                                                    font.pixelSize: 13
-                                                    font.weight: Font.Medium
+                                                    spacing: 6
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: presetWrap.modelData.title
+                                                        textFormat: Text.PlainText
+                                                        elide: Text.ElideRight
+                                                        color: presetWrap.modelData.enabled === false
+                                                            ? Theme.adapt("#6b6b6b")
+                                                            : (presetWrap.modelData.untitled ? Theme.adapt("#808080") : Theme.text)
+                                                        font.pixelSize: 13
+                                                        font.weight: Font.Medium
+                                                    }
+
+                                                    Text {
+                                                        visible: presetWrap.modelData.enabled === false
+                                                        text: "Disabled"
+                                                        color: Theme.textDim
+                                                        font.pixelSize: 10
+                                                    }
                                                 }
 
                                                 Row {
@@ -973,6 +1035,8 @@ Scope {
                                     text: "Preset name"
                                     color: Theme.adapt("#4a4a4a")
                                     font: nameInput.font
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    anchors.left: parent.left
                                 }
                             }
                         }
@@ -997,6 +1061,12 @@ Scope {
                                 text: "Use on all monitors"
                                 visible: root.selectedPath !== ""
                                 onActivated: root.sameOnAllMonitors()
+                            }
+
+                            ActionText {
+                                text: root._enabled ? "Disable preset" : "Enable preset"
+                                visible: !root.isNew
+                                onActivated: root.toggleEnabled()
                             }
 
                             ActionText {
@@ -1196,7 +1266,7 @@ Scope {
                                             if (paths.length > 0) {
                                                 drop.acceptProposedAction();
                                                 root._pendingImportMonitor = tile.modelData.name;
-                                                root.importPaths(paths);
+                                                root.importPaths(paths, true);
                                             }
                                         }
                                     }
@@ -1264,9 +1334,10 @@ Scope {
                         onChosen: path => root.setWallpaperFor(root.selectedMonitor, path)
                         onFilesDropped: paths => {
                             root._pendingImportMonitor = root.selectedMonitor;
-                            root.importPaths(paths);
+                            root.importPaths(paths, true);
                         }
                         onImportRequested: root.pickFiles()
+                        onFolderImportRequested: root.pickFolder()
                     }
                 }
             }

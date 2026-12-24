@@ -102,6 +102,28 @@ ScrollView {
         }
 
         Item { height: 16 }
+        SectionHeader { title: "System" }
+
+        SettingRow {
+            label: "High Memory Warning"
+            description: "A notification when RAM usage goes above the level below"
+            ToggleSwitch {
+                checked: root.settings.memoryWarning
+                onToggled: v => root.settings.memoryWarning = v
+            }
+        }
+        SettingRow {
+            label: "Memory Warning Level"
+            description: "RAM usage that warns (" + root.settings.memoryWarningPercent + "%)"
+            available: root.settings.memoryWarning
+            IntSlider {
+                from: 50; to: 99; stepSize: 1; suffix: "%"
+                value: root.settings.memoryWarningPercent
+                onChanged: v => root.settings.memoryWarningPercent = v
+            }
+        }
+
+        Item { height: 16 }
         SectionHeader { title: "Calendar" }
 
         SettingRow {

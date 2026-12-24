@@ -131,6 +131,9 @@ ShellRoot {
     BatteryAlerts {
     }
 
+    MemoryWarning {
+    }
+
     GameModeWarning {
     }
 

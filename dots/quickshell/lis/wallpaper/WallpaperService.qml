@@ -19,6 +19,7 @@ Singleton {
     property var library: []
     // Only the JSON presets are shown in the selector
     readonly property var presets: root.library.filter(e => e.preset)
+    readonly property var enabledPresets: root.presets.filter(e => e.enabled !== false)
     readonly property var media: root.library.filter(e => !e.preset)
     property bool scanning: false
     property bool _scanQueued: false
@@ -346,7 +347,7 @@ Singleton {
         return null;
     }
 
-    function _enqueueSave(name: string, wallpapers: var, oldPath: string): void {
+    function _enqueueSave(name: string, wallpapers: var, oldPath: string, enabled: bool): void {
         const clean = (name ?? "").trim();
         if (clean === "") {
             root.presetSaveFailed(clean, 2, "Name it to save");
@@ -355,13 +356,14 @@ Singleton {
         root._saveQueue = root._saveQueue.concat([{
             name: clean,
             wallpapers: wallpapers ?? ({}),
-            oldPath: oldPath ?? ""
+            oldPath: oldPath ?? "",
+            enabled: enabled !== false
         }]);
         root._nextSave();
     }
 
-    function savePresetSilent(name: string, wallpapers: var, oldPath: string): void {
-        root._enqueueSave(name, wallpapers, oldPath);
+    function savePresetSilent(name: string, wallpapers: var, oldPath: string, enabled: bool): void {
+        root._enqueueSave(name, wallpapers, oldPath, enabled);
     }
 
     function _nextSave(): void {
@@ -372,6 +374,7 @@ Singleton {
         const args = ["python3", root.scriptPath, "save-preset"];
         if (req.oldPath !== "")
             args.push("--old", req.oldPath);
+        args.push(req.enabled === false ? "--disabled" : "--enabled");
         args.push(req.name);
         const map = req.wallpapers ?? {};
         for (const key of Object.keys(map)) {
@@ -434,12 +437,12 @@ Singleton {
 
     function _defaultFor(screenName: string): string {
         const screen = root.screenByName(screenName) ?? { name: screenName };
-        for (const entry of root.presets) {
+        for (const entry of root.enabledPresets) {
             const path = root.resolveWallpaper(entry.wallpapers ?? {}, screen);
             if (path !== "" && !root.isMissing(path))
                 return path;
         }
-        for (const entry of root.presets) {
+        for (const entry of root.enabledPresets) {
             const paths = Object.values(entry.wallpapers ?? {});
             for (const path of paths) {
                 if (path && !root.isMissing(path))
@@ -498,7 +501,7 @@ Singleton {
     }
 
     function nextPreset(delta: int): string {
-        const list = root.presets;
+        const list = root.enabledPresets;
         if (list.length === 0)
             return "";
         const current = root.matchingPresetEntry();
@@ -513,11 +516,9 @@ Singleton {
     }
 
     function applyPresetList(titles: var, excludeCurrent: bool): string {
-        let pool = root.presets;
+        let pool = root.enabledPresets;
         if (titles && titles.length > 0)
             pool = pool.filter(e => titles.includes(e.title));
-        if (pool.length === 0)
-            pool = root.presets;
         if (pool.length === 0)
             return "";
         const current = root.matchingPresetEntry();

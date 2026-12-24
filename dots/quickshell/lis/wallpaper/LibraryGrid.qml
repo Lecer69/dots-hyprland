@@ -17,6 +17,7 @@ Item {
     signal chosen(string path)
     signal filesDropped(var paths)
     signal importRequested()
+    signal folderImportRequested()
 
     readonly property var filtered: {
         const out = [];
@@ -110,6 +111,12 @@ Item {
                 implicitHeight: 26
                 text: "Import…"
                 onClicked: root.importRequested()
+            }
+
+            PanelButton {
+                implicitHeight: 26
+                text: "Import folder…"
+                onClicked: root.folderImportRequested()
             }
         }
 

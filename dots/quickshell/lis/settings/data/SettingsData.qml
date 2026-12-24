@@ -227,6 +227,9 @@ Singleton {
                 property int scheduleTo: 420
                 // Turned off by hand during the schedule
                 property real scheduleSkipUntil: 0
+                // A notification when RAM usage goes above this percentage
+                property bool memoryWarning: true
+                property int memoryWarningPercent: 90
                 // App name -> "popup", "center" or "off"; absent is "all"
                 property var rules: ({})
                 property var knownApps: []

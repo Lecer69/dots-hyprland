@@ -64,6 +64,9 @@ def main():
         options["current_name"] = GLib.Variant("s", mode[len("save:"):])
     elif mode == "folder":
         options["directory"] = GLib.Variant("b", True)
+        folder = os.path.expanduser("~/Pictures/Wallpaper")
+        if os.path.isdir(folder):
+            options["current_folder"] = GLib.Variant("ay", folder.encode() + b"\0")
     elif mode in ("wallpaper", "wallpaper-one"):
         if mode == "wallpaper":
             options["multiple"] = GLib.Variant("b", True)

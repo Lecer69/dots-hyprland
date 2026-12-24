@@ -279,7 +279,19 @@ Item {
         if (root.closing || root.itemCount === 0)
             return;
         let next = root.selectedIndex;
-        if (root.itemCount > 1) {
+        if (root.mode === "presets") {
+            const enabled = [];
+            for (let i = 0; i < root.entries.length; i++) {
+                if (root.entries[i]?.enabled !== false)
+                    enabled.push(i);
+            }
+            if (enabled.length === 0)
+                return;
+            let pool = enabled.filter(i => i !== root.selectedIndex);
+            if (pool.length === 0)
+                pool = enabled;
+            next = pool[Math.floor(Math.random() * pool.length)];
+        } else if (root.itemCount > 1) {
             while (next === root.selectedIndex)
                 next = Math.floor(Math.random() * root.itemCount);
         }
@@ -735,6 +747,7 @@ Item {
                 readonly property bool missingFile: cardPath !== "" && WallpaperService.isMissing(cardPath)
                 readonly property bool noWallpaper: cardPath === ""
                 readonly property bool isImage: !entry.preset
+                readonly property bool disabledPreset: entry.preset && entry.enabled === false
                 readonly property bool isCurrent: root.mode === "presets"
                     ? (root._snapshotPresetPath !== "" && entry.path === root._snapshotPresetPath)
                     : (root._snapshotTargetPath !== "" && WallpaperService.expandPath(entry.path) === root._snapshotTargetPath)
@@ -883,6 +896,29 @@ Item {
                 }
 
                 Rectangle {
+                    visible: card.disabledPreset
+                    anchors.top: parent.top
+                    anchors.topMargin: card.badgeTop
+                    anchors.left: parent.left
+                    anchors.leftMargin: card.badgeSafe + (card.badgeTop + card.badgeHeight) * root.skewRatio
+                    width: 18
+                    height: card.badgeHeight
+                    radius: 3
+                    color: Theme.panel
+                    opacity: 0.9
+                    border.width: 1
+                    border.color: Theme.border
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: "OFF"
+                        color: Theme.textDim
+                        font.pixelSize: 8
+                        font.weight: Font.DemiBold
+                    }
+                }
+
+                Rectangle {
                     visible: card.hasMissing
                     anchors.top: parent.top
                     anchors.topMargin: card.badgeTop
@@ -984,6 +1020,7 @@ Item {
             SlantedChip {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Presets"
+                minWidth: 86
                 active: root.mode === "presets"
                 skew: root.chipSkew
                 onClicked: root.setMode("presets")
@@ -992,6 +1029,7 @@ Item {
             SlantedChip {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Images"
+                minWidth: 86
                 active: root.mode === "images"
                 skew: root.chipSkew
                 onClicked: root.setMode("images")
@@ -1034,6 +1072,7 @@ Item {
             SlantedChip {
                 anchors.verticalCenter: parent.verticalCenter
                 text: "Shuffle"
+                minWidth: 86
                 skew: root.chipSkew
                 enabled: root.itemCount > 0
                 onClicked: root.shuffle()

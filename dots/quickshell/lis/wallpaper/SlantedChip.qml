@@ -10,6 +10,7 @@ Item {
     property bool interactive: true
     property real skew: 0
     property int fontSize: 12
+    property real minWidth: 0
     property real maxWidth: 100000
 
     signal clicked()
@@ -17,7 +18,7 @@ Item {
     readonly property bool hot: root.enabled && root.interactive && (area.containsMouse || root.activeFocus)
     readonly property real pad: 11
 
-    implicitWidth: Math.min(root.maxWidth, label.implicitWidth + root.pad * 2 + root.skew)
+    implicitWidth: Math.max(root.minWidth, Math.min(root.maxWidth, label.implicitWidth + root.pad * 2 + root.skew))
     implicitHeight: 26
     opacity: root.enabled ? 1 : 0.4
 
