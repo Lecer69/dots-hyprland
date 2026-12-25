@@ -45,7 +45,8 @@ Scope {
 
         if (suspendAt >= 0 && p <= suspendAt && !root._suspended) {
             root._suspended = true;
-            Quickshell.execDetached(["systemctl", "suspend"]);
+            screenLock.lock();
+            Quickshell.execDetached(["sh", "-c", "sleep 0.3; systemctl suspend"]);
         }
     }
 }

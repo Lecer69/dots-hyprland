@@ -119,6 +119,7 @@ ShellRoot {
     }
 
     HypridleService {
+        enabled: !IdleInhibitState.idleInhibited
     }
 
     NightLightReminder {

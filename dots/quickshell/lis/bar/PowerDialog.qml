@@ -174,7 +174,10 @@ PanelWindow {
             label: "Suspend"
             iconSource: "../icons/sleep.svg"
             accent: Theme.adapt("#a6e3a1")
-            onActivated: root.run(() => Quickshell.execDetached(["sh", "-c", "systemctl suspend || loginctl suspend"]))
+            onActivated: root.run(() => {
+                screenLock.lock()
+                Quickshell.execDetached(["sh", "-c", "sleep 0.3; systemctl suspend || loginctl suspend"])
+            })
         }
 
         PowerAction {
@@ -209,7 +212,10 @@ PanelWindow {
             accent: Theme.adapt("#89dceb")
             dimmed: !root.canHibernate
             warning: root.hibernateWarning
-            onActivated: root.run(() => Quickshell.execDetached(["sh", "-c", "systemctl hibernate || loginctl hibernate"]))
+            onActivated: root.run(() => {
+                screenLock.lock()
+                Quickshell.execDetached(["sh", "-c", "sleep 0.3; systemctl hibernate || loginctl hibernate"])
+            })
         }
 
         PowerAction {

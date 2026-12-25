@@ -48,7 +48,7 @@ QtObject {
         { label: "Game Mode", keywords: "toggle", icon: "gamemode-on", state: () => GameModeState.active, run: () => GameModeState.toggle() },
 
         { label: "Lock", keywords: "screen", icon: "lock", run: () => root._global("lock") },
-        { label: "Suspend", keywords: "sleep", icon: "sleep", run: () => Quickshell.execDetached(["systemctl", "suspend"]) },
+        { label: "Suspend", keywords: "sleep", icon: "sleep", run: () => { root._global("lock"); Quickshell.execDetached(["sh", "-c", "sleep 0.3; systemctl suspend || loginctl suspend"]) } },
         { label: "Reboot", keywords: "restart power", icon: "restart", run: () => root._power() },
         { label: "Shut Down", keywords: "poweroff power", icon: "power", run: () => root._power() },
         { label: "Log Out", keywords: "exit power", icon: "exit", run: () => root._power() }
