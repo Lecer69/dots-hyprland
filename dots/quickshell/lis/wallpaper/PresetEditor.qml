@@ -29,6 +29,8 @@ Scope {
     property var _dupMap: ({})
     property bool _enabled: true
     property bool _initialEnabled: true
+    property string _initialGroup: ""
+    property string _dupGroup: ""
     property bool _applyImported: true
     property bool _pickerFolder: false
     property string _initialName: ""
@@ -58,6 +60,7 @@ Scope {
                 path: "",
                 title: title === "" ? "Untitled preset" : title,
                 untitled: title === "",
+                group: groupInput.text.trim(),
                 enabled: root._enabled,
                 wallpapers: root.wallpapers
             });
@@ -70,6 +73,7 @@ Scope {
                 path: entry.path,
                 title: selected ? (nameInput.text.trim() || entry.title) : entry.title,
                 untitled: false,
+                group: selected ? groupInput.text.trim() : (entry.group ?? ""),
                 enabled: selected ? root._enabled : entry.enabled !== false,
                 wallpapers: selected ? root.wallpapers : (entry.wallpapers ?? {})
             });
@@ -79,14 +83,24 @@ Scope {
                 path: root.editing.path,
                 title: nameInput.text.trim() || root.editing.title || "",
                 untitled: false,
+                group: groupInput.text.trim(),
                 enabled: root._enabled,
                 wallpapers: root.wallpapers
             });
         }
         return rows;
     }
+    readonly property var knownGroups: {
+        const out = [];
+        for (const entry of WallpaperService.presets) {
+            const name = (entry.group ?? "").trim();
+            if (name !== "" && !out.includes(name))
+                out.push(name);
+        }
+        return out;
+    }
 
-    signal closed(string path)
+    signal closed(string path, string group)
 
     function screenFor(name: string): var {
         return root.screens.find(s => s.name === name) ?? null;
@@ -150,14 +164,19 @@ Scope {
         return out;
     }
 
-    function _sig(name: string, map: var, enabled: bool): string {
-        const clean = (name ?? "").trim();
-        const keys = Object.keys(map ?? {}).filter(k => typeof map[k] === "string" && map[k] !== "").sort();
-        return clean + "|" + (enabled ? "on" : "off") + "|" + keys.map(k => k + "=" + map[k]).join("|");
+    function _cleanGroup(): string {
+        return groupInput.text.trim();
     }
 
-    readonly property bool dirty: root._sig(nameInput.text, root.wallpapers, root._enabled) !== root._sig(root._initialName, root._initialWallpapers, root._initialEnabled)
-    readonly property bool _unsaved: root._sig(nameInput.text, root.wallpapers, root._enabled) !== root._savedSig
+    function _sig(name: string, map: var, enabled: bool, group: string): string {
+        const clean = (name ?? "").trim();
+        const groupName = (group ?? "").trim();
+        const keys = Object.keys(map ?? {}).filter(k => typeof map[k] === "string" && map[k] !== "").sort();
+        return clean + "|" + (enabled ? "on" : "off") + "|" + groupName + "|" + keys.map(k => k + "=" + map[k]).join("|");
+    }
+
+    readonly property bool dirty: root._sig(nameInput.text, root.wallpapers, root._enabled, groupInput.text) !== root._sig(root._initialName, root._initialWallpapers, root._initialEnabled, root._initialGroup)
+    readonly property bool _unsaved: root._sig(nameInput.text, root.wallpapers, root._enabled, groupInput.text) !== root._savedSig
 
     readonly property string statusText: {
         if (root._status !== "")
@@ -178,11 +197,12 @@ Scope {
     }
     readonly property bool statusIsError: root._status !== "" || WallpaperService.error !== ""
 
-    function loadEntry(entry: var, pickFocused: bool): void {
+    function loadEntry(entry: var, pickFocused: bool, defaultGroup: var): void {
         root._saving = false;
         root._afterSave = null;
         root._saveKind = "edit";
         root._dupMap = ({});
+        root._dupGroup = "";
         root._status = "";
         root.deleteArmed = false;
         disarm.stop();
@@ -195,10 +215,12 @@ Scope {
         root._enabled = entry?.enabled !== false;
         root._initialEnabled = root._enabled;
         nameInput.text = entry ? (entry.title ?? "") : "";
+        groupInput.text = entry ? (entry.group ?? "") : (defaultGroup ?? "");
         root.wallpapers = root._buildWallpapers(entry);
         root._initialName = nameInput.text;
+        root._initialGroup = groupInput.text.trim();
         root._initialWallpapers = Object.assign({}, root.wallpapers);
-        root._savedSig = root._sig(nameInput.text, root.wallpapers, root._enabled);
+        root._savedSig = root._sig(nameInput.text, root.wallpapers, root._enabled, groupInput.text);
         if (pickFocused || !root.screens.some(s => s.name === root.selectedMonitor)) {
             const targetName = root.targetScreen?.name ?? "";
             const focused = Hyprland.focusedMonitor?.name ?? "";
@@ -211,8 +233,8 @@ Scope {
         }
     }
 
-    function open(entry: var): void {
-        root.loadEntry(entry, true);
+    function open(entry: var, defaultGroup: var): void {
+        root.loadEntry(entry, true, defaultGroup ?? "");
         Qt.callLater(() => {
             if (root.opened && !root.picking) {
                 nameInput.forceActiveFocus();
@@ -241,9 +263,19 @@ Scope {
         root._saveKind = "edit";
         root._saving = true;
         root._afterSave = after ?? null;
-        root._saveSig = root._sig(name, map, root._enabled);
+        root._saveSig = root._sig(name, map, root._enabled, groupInput.text);
         root._status = "";
-        WallpaperService.savePresetSilent(name, map, root.editing?.path ?? "", root._enabled);
+        WallpaperService.savePresetSilent(name, map, root.editing?.path ?? "", root._enabled, groupInput.text);
+    }
+
+    function setGroup(name: string): void {
+        groupInput.text = name;
+        root._status = "";
+        if (!root.opened || root.picking)
+            return;
+        if (root.isNew && nameInput.text.trim() === "")
+            return;
+        root._autosave();
     }
 
     function toggleEnabled(): void {
@@ -296,7 +328,7 @@ Scope {
     function _finishClose(path: string): void {
         root._afterSave = null;
         root._saveKind = "edit";
-        root.closed(path);
+        root.closed(path, root._cleanGroup());
     }
 
     function requestClose(): void {
@@ -319,6 +351,7 @@ Scope {
         if (!root.opened)
             return;
         nameInput.text = root._initialName;
+        groupInput.text = root._initialGroup;
         root.wallpapers = Object.assign({}, root._initialWallpapers);
         root._enabled = root._initialEnabled;
         root._status = "";
@@ -331,7 +364,7 @@ Scope {
             root._saving = false;
             root._afterSave = null;
             root._saveKind = "edit";
-            root._savedSig = root._sig(root._initialName, root.wallpapers, root._initialEnabled);
+            root._savedSig = root._sig(root._initialName, root.wallpapers, root._initialEnabled, root._initialGroup);
             return;
         }
         if (root._saving)
@@ -358,8 +391,9 @@ Scope {
             nameInput.forceActiveFocus();
             return;
         }
+        const group = root._cleanGroup();
         const go = () => {
-            root.loadEntry(null, false);
+            root.loadEntry(null, false, group);
             Qt.callLater(() => nameInput.forceActiveFocus());
         };
         root._trySave(go);
@@ -441,11 +475,12 @@ Scope {
             const map = root._cleanMap();
             root._saveKind = "duplicate";
             root._dupMap = map;
+            root._dupGroup = root._cleanGroup();
             root._saving = true;
             root._afterSave = null;
-            root._saveSig = root._sig(copyName, map, root._enabled);
+            root._saveSig = root._sig(copyName, map, root._enabled, groupInput.text);
             root._status = "";
-            WallpaperService.savePresetSilent(copyName, map, "", root._enabled);
+            WallpaperService.savePresetSilent(copyName, map, "", root._enabled, groupInput.text);
         };
         root._trySave(proceed);
     }
@@ -571,11 +606,12 @@ Scope {
                 const entry = {
                     path: newPath,
                     title: savedName,
+                    group: root._dupGroup,
                     preset: true,
                     enabled: root._enabled,
                     wallpapers: Object.assign({}, root._dupMap)
                 };
-                root.loadEntry(entry, false);
+                root.loadEntry(entry, false, root._dupGroup);
                 root._createdInSession = true;
                 if (typeof after === "function")
                     after();
@@ -587,6 +623,7 @@ Scope {
                 root.editing = {
                     path: newPath,
                     title: savedName,
+                    group: root._cleanGroup(),
                     preset: true,
                     enabled: root._enabled,
                     wallpapers: root._cleanMap()
@@ -891,6 +928,15 @@ Scope {
                                                     }
 
                                                     Text {
+                                                        visible: (presetWrap.modelData.group ?? "") !== ""
+                                                        text: presetWrap.modelData.group ?? ""
+                                                        color: Theme.textDim
+                                                        font.pixelSize: 10
+                                                        elide: Text.ElideRight
+                                                        Layout.maximumWidth: 70
+                                                    }
+
+                                                    Text {
                                                         visible: presetWrap.modelData.enabled === false
                                                         text: "Disabled"
                                                         color: Theme.textDim
@@ -1070,6 +1116,84 @@ Scope {
                                     font: nameInput.font
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
+                                }
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Text {
+                                text: "Group"
+                                color: Theme.textDim
+                                font.pixelSize: 12
+                                Layout.preferredWidth: 42
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                implicitHeight: 32
+                                radius: 6
+                                color: Theme.fill("#131313")
+                                border.width: 1
+                                border.color: groupInput.activeFocus ? Theme.text : Theme.border
+
+                                TextInput {
+                                    id: groupInput
+
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 10
+                                    anchors.rightMargin: 10
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    activeFocusOnTab: true
+                                    color: Theme.text
+                                    selectionColor: Theme.fill("#333333")
+                                    selectedTextColor: Theme.adapt("#ffffff")
+                                    font.pixelSize: 12
+                                    clip: true
+                                    selectByMouse: true
+                                    onTextChanged: if (root._status !== "") root._status = ""
+                                    onAccepted: if (root.opened) root._trySave(null)
+                                    onEditingFinished: if (root.opened && !root.picking) root._trySave(null)
+                                    Keys.onPressed: event => {
+                                        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_Z) {
+                                            root.revert();
+                                            event.accepted = true;
+                                        }
+                                    }
+
+                                    Text {
+                                        visible: groupInput.text.length === 0
+                                        text: "No group"
+                                        color: Theme.adapt("#4a4a4a")
+                                        font: groupInput.font
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        anchors.left: parent.left
+                                    }
+                                }
+                            }
+                        }
+
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            visible: root.knownGroups.length > 0 || groupInput.text.trim() !== ""
+
+                            ActionText {
+                                text: "No group"
+                                visible: groupInput.text.trim() !== ""
+                                onActivated: root.setGroup("")
+                            }
+
+                            Repeater {
+                                model: root.knownGroups
+
+                                delegate: ActionText {
+                                    required property string modelData
+                                    text: modelData
+                                    enabled: groupInput.text.trim() !== modelData
+                                    onActivated: root.setGroup(modelData)
                                 }
                             }
                         }

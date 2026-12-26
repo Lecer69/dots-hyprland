@@ -3,7 +3,7 @@
 # scan: migrates old per-monitor copies and legacy presets, prints library and previews as JSON
 # add <paths...>: copies media files into the library (reusing identical files) and prints the paths as JSON
 # previews [paths...]: makes missing previews in parallel and prints them as JSON
-# save-preset [--old <path>] <name> <monitor> <path>...: writes a preset JSON file
+# save-preset [--old <path>] [--disabled|--enabled] [--group <name>] <name> <monitor> <path>...: writes a preset JSON file
 # delete-preset <path>: removes a preset JSON file
 # save-order <path>...: saves the order presets are shown in
 # dedupe [--apply]: reports identical library files and, with --apply, merges and rewrites paths
@@ -203,8 +203,12 @@ def read_preset(path):
     for monitor, wallpaper in wallpapers.items():
         if isinstance(monitor, str) and isinstance(wallpaper, str) and wallpaper:
             clean[monitor] = expand(wallpaper)
+    group = data.get("group", "")
+    if not isinstance(group, str):
+        group = ""
     return {
         "name": name.strip(),
+        "group": group.strip(),
         "wallpapers": clean,
         "enabled": data.get("enabled", True) is not False,
     }
@@ -466,6 +470,7 @@ def scan():
                 "path": path,
                 "name": name,
                 "title": preset["name"],
+                "group": preset["group"],
                 "preset": True,
                 "enabled": preset["enabled"],
                 "wallpapers": preset["wallpapers"],
@@ -632,6 +637,7 @@ def previews_command(args):
 def save_preset(args):
     old_path = ""
     enabled = None
+    group = None
     while args and args[0].startswith("--"):
         if args[0] == "--old":
             if len(args) < 2:
@@ -645,6 +651,12 @@ def save_preset(args):
         elif args[0] == "--enabled":
             enabled = True
             args = args[1:]
+        elif args[0] == "--group":
+            if len(args) < 2:
+                print("missing --group name", file=sys.stderr)
+                return 2
+            group = args[1].strip()
+            args = args[2:]
         else:
             break
     if len(args) < 1:
@@ -668,12 +680,19 @@ def save_preset(args):
         if not same_old:
             print("Another preset is called " + name, file=sys.stderr)
             return 3
-    if enabled is None:
+    prior = None
+    if enabled is None or group is None:
         prior = read_preset(dst)
         if prior is None and old_path:
             prior = read_preset(old_path)
+    if enabled is None:
         enabled = True if prior is None else prior.get("enabled", True) is not False
-    write_json(dst, {"name": name, "wallpapers": wallpapers, "enabled": bool(enabled)})
+    if group is None:
+        group = "" if prior is None else (prior.get("group") or "").strip()
+    data = {"name": name, "wallpapers": wallpapers, "enabled": bool(enabled)}
+    if group:
+        data["group"] = group
+    write_json(dst, data)
     if old_path and os.path.realpath(old_path) != os.path.realpath(dst):
         if os.path.dirname(os.path.realpath(old_path)) == os.path.realpath(LIB_DIR) and old_path.endswith(".json"):
             try:

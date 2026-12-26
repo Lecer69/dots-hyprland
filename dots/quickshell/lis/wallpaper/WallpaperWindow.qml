@@ -104,6 +104,7 @@ Scope {
                 return JSON.stringify(WallpaperService.presets.map(e => ({
                     title: e.title,
                     name: e.name,
+                    group: e.group ?? "",
                     missing: (e.missing ?? []).length > 0
                 })));
             }

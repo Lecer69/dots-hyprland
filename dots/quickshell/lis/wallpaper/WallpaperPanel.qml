@@ -12,7 +12,8 @@ Item {
     property string screenName: ""
     readonly property bool picking: presetEditor.picking
     readonly property Item initialFocus: carousel
-    readonly property var presets: WallpaperService.enabledPresets
+    readonly property var presetGroups: WallpaperService.presetGroups
+    readonly property var presets: WallpaperService.presetsInGroup(root.currentGroup)
     readonly property var media: WallpaperService.media
     readonly property string targetMonitor: root.screenName !== ""
         ? root.screenName
@@ -23,6 +24,8 @@ Item {
     signal closed()
 
     property string mode: "presets"
+    property string currentGroup: ""
+    property var _groupMemory: ({})
     property real scroll: 0
     property real scrollTarget: 0
     property bool animateScroll: true
@@ -56,6 +59,8 @@ Item {
     readonly property var entries: root.mode === "presets" ? root.presets : root.media
     readonly property int itemCount: root.entries.length
     readonly property int selectedIndex: root.itemCount === 0 ? 0 : root.wrapIndex(Math.round(root.scrollTarget))
+    readonly property int groupIndex: Math.max(0, root.presetGroups.findIndex(g => g.name === root.currentGroup))
+    readonly property bool hasGroups: root.presetGroups.length > 1
     readonly property var selectedEntry: root.entries[root.selectedIndex] ?? null
     readonly property string activeTargetPath: root.targetMonitor === "" ? "" : WallpaperService.wallpaperFor(root.targetMonitor)
     readonly property string previewTargetPath: root.previewPathFor(root.targetScreenObj ?? root.targetMonitor)
@@ -139,6 +144,44 @@ Item {
         if (n === 0)
             return 0;
         return ((i % n) + n) % n;
+    }
+
+    function groupLabel(name: string): string {
+        return name === "" ? "Ungrouped" : name;
+    }
+
+    function selectPresetPath(path: string, group: string): bool {
+        if (path === "")
+            return false;
+        const name = (group ?? "").trim();
+        const list = WallpaperService.presetsInGroup(name);
+        const index = list.findIndex(e => e.path === path);
+        if (index < 0)
+            return false;
+        if (root.currentGroup !== name)
+            root.currentGroup = name;
+        root.setPosition(index, false);
+        return true;
+    }
+
+    function switchGroup(delta: int): void {
+        if (root.closing || root.mode !== "presets")
+            return;
+        const groups = root.presetGroups;
+        if (groups.length < 2)
+            return;
+        const current = groups.findIndex(g => g.name === root.currentGroup);
+        const next = (((current < 0 ? 0 : current) + delta) % groups.length + groups.length) % groups.length;
+        const memory = Object.assign({}, root._groupMemory);
+        memory[root.currentGroup] = root.selectedEntry?.path ?? "";
+        root._groupMemory = memory;
+        const name = groups[next].name;
+        root.currentGroup = name;
+        const list = WallpaperService.presetsInGroup(name);
+        const wanted = memory[name] ?? "";
+        const index = list.findIndex(e => e.path === wanted);
+        root.setPosition(index >= 0 ? index : 0, false);
+        root.queueApply();
     }
 
     function easeOut(t: real): real {
@@ -251,26 +294,53 @@ Item {
     }
 
     function syncSelectionFromCurrent(): void {
+        if (root.mode === "presets") {
+            const groups = root.presetGroups;
+            const entry = WallpaperService.matchingPresetEntry();
+            if (entry) {
+                const group = (entry.group ?? "").trim();
+                const list = WallpaperService.presetsInGroup(group);
+                const index = list.findIndex(e => e.path === entry.path);
+                if (index >= 0) {
+                    if (root.currentGroup !== group)
+                        root.currentGroup = group;
+                    root.setPosition(index, false);
+                    return;
+                }
+            }
+            if (groups.length === 0) {
+                if (root.currentGroup !== "")
+                    root.currentGroup = "";
+                root.setPosition(0, false);
+                return;
+            }
+            const oldGroup = root.currentGroup;
+            if (!groups.some(g => g.name === oldGroup))
+                root.currentGroup = groups[0].name;
+            const list = WallpaperService.presetsInGroup(root.currentGroup);
+            if (list.length === 0) {
+                root.setPosition(0, false);
+                return;
+            }
+            const remembered = root._groupMemory[root.currentGroup] ?? "";
+            const memoryIndex = list.findIndex(e => e.path === remembered);
+            if (memoryIndex >= 0) {
+                root.setPosition(memoryIndex, false);
+                return;
+            }
+            root.setPosition(oldGroup === root.currentGroup
+                ? Math.min(root.selectedIndex, list.length - 1) : 0, false);
+            return;
+        }
         if (root.itemCount === 0) {
             root.setPosition(0, false);
             return;
         }
-        if (root.mode === "presets") {
-            const entry = WallpaperService.matchingPresetEntry();
-            if (entry) {
-                const index = root.presets.findIndex(e => e.path === entry.path);
-                if (index >= 0) {
-                    root.goToIndex(index, false);
-                    return;
-                }
-            }
-        } else {
-            const path = WallpaperService.wallpaperFor(root.targetMonitor);
-            const index = root.media.findIndex(e => e.path === path);
-            if (index >= 0) {
-                root.goToIndex(index, false);
-                return;
-            }
+        const path = WallpaperService.wallpaperFor(root.targetMonitor);
+        const index = root.media.findIndex(e => e.path === path);
+        if (index >= 0) {
+            root.goToIndex(index, false);
+            return;
         }
         root.goToIndex(Math.min(root.selectedIndex, root.itemCount - 1), false);
     }
@@ -279,19 +349,7 @@ Item {
         if (root.closing || root.itemCount === 0)
             return;
         let next = root.selectedIndex;
-        if (root.mode === "presets") {
-            const enabled = [];
-            for (let i = 0; i < root.entries.length; i++) {
-                if (root.entries[i]?.enabled !== false)
-                    enabled.push(i);
-            }
-            if (enabled.length === 0)
-                return;
-            let pool = enabled.filter(i => i !== root.selectedIndex);
-            if (pool.length === 0)
-                pool = enabled;
-            next = pool[Math.floor(Math.random() * pool.length)];
-        } else if (root.itemCount > 1) {
+        if (root.itemCount > 1) {
             while (next === root.selectedIndex)
                 next = Math.floor(Math.random() * root.itemCount);
         }
@@ -357,7 +415,7 @@ Item {
             return;
         root.applyNow();
         root.presetEditorOpen = true;
-        presetEditor.open(entry);
+        presetEditor.open(entry, entry === null && root.mode === "presets" ? root.currentGroup : "");
     }
 
     function closeEditor(): void {
@@ -365,15 +423,48 @@ Item {
             presetEditor.requestClose();
     }
 
-    function onEditorClosed(path: string): void {
+    function _handlePresetsChanged(): void {
+        if (!root.shown || root.presetEditorOpen)
+            return;
+        if (root._pendingEditorPath !== "") {
+            const pendingPath = root._pendingEditorPath;
+            const pending = WallpaperService.presets.find(e => e.path === pendingPath);
+            if (pending && pending.enabled !== false) {
+                root._pendingEditorPath = "";
+                root.selectPresetPath(pendingPath, pending.group ?? "");
+                root.applyNow();
+            } else if (pending) {
+                root._pendingEditorPath = "";
+                root.syncSelectionFromCurrent();
+            }
+            return;
+        }
+        if (root.mode === "presets") {
+            if (root.presetGroups.length === 0) {
+                if (root.currentGroup !== "")
+                    root.currentGroup = "";
+                root.setPosition(0, false);
+                return;
+            }
+            const selectedPath = root.selectedEntry?.path ?? "";
+            if (selectedPath !== "") {
+                const index = root.presets.findIndex(e => e.path === selectedPath);
+                if (index >= 0) {
+                    root.goToIndex(index, false);
+                    return;
+                }
+            }
+            root.syncSelectionFromCurrent();
+        }
+    }
+
+    function onEditorClosed(path: string, group: string): void {
         root.presetEditorOpen = false;
         applyTimer.stop();
         if (path !== "") {
-            const index = root.presets.findIndex(e => e.path === path);
-            if (index >= 0) {
-                root.goToIndex(index, false);
-                root.applyNow();
+            if (root.selectPresetPath(path, group)) {
                 root._pendingEditorPath = "";
+                root.applyNow();
             } else if (WallpaperService.presets.some(e => e.path === path && e.enabled === false)) {
                 root._pendingEditorPath = "";
                 root.syncSelectionFromCurrent();
@@ -444,12 +535,13 @@ Item {
             root._pendingEditorPath = "";
             root.wheelAccum = 0;
             root.hoveredCardKey = "";
+            root._groupMemory = ({});
             root.snapshot = Object.assign({}, WallpaperService.wallpapers);
             root._snapshotPresetPath = WallpaperService.matchingPresetEntry()?.path ?? "";
             root._snapshotTargetPath = root.activeTargetPath;
             WallpaperService.browsing = true;
             WallpaperService.error = "";
-            root.mode = root.presets.length > 0 ? "presets" : (root.media.length > 0 ? "images" : "presets");
+            root.mode = WallpaperService.enabledPresets.length > 0 ? "presets" : (root.media.length > 0 ? "images" : "presets");
             root.reveal = 0;
             root._revealDuration = 420;
             root.syncSelectionFromCurrent();
@@ -486,32 +578,11 @@ Item {
         }
     }
 
-    onPresetsChanged: {
-        if (!root.shown || root.presetEditorOpen)
-            return;
-        if (root._pendingEditorPath !== "") {
-            const pendingPath = root._pendingEditorPath;
-            const index = root.presets.findIndex(e => e.path === pendingPath);
-            if (index >= 0) {
-                root._pendingEditorPath = "";
-                root.goToIndex(index, false);
-                root.applyNow();
-            } else if (WallpaperService.presets.some(e => e.path === pendingPath && e.enabled === false)) {
-                root._pendingEditorPath = "";
-                root.syncSelectionFromCurrent();
-            }
-            return;
-        }
-        if (root.mode === "presets") {
-            const selectedPath = root.selectedEntry?.path ?? "";
-            if (selectedPath !== "") {
-                const index = root.presets.findIndex(e => e.path === selectedPath);
-                if (index >= 0) {
-                    root.goToIndex(index, false);
-                    return;
-                }
-            }
-            root.syncSelectionFromCurrent();
+    property Connections _presetsWatcher: Connections {
+        target: WallpaperService
+
+        function onPresetsChanged() {
+            Qt.callLater(() => root._handlePresetsChanged());
         }
     }
 
@@ -678,21 +749,25 @@ Item {
         }
     }
 
-    WheelHandler {
-        enabled: root.shown && !root.presetEditorOpen && !root.closing
-        onWheel: event => {
-            if (root.presetEditorOpen || root.closing)
+    // Top overlay so the wheel works over the deck and chrome without blocking hover or clicks
+    MouseArea {
+        anchors.fill: parent
+        z: 10001
+        visible: root.shown && !root.presetEditorOpen && !root.closing
+        acceptedButtons: Qt.NoButton
+        onWheel: wheel => {
+            if (root.closing || root.presetEditorOpen)
                 return;
-            let delta = event.angleDelta.y;
+            let delta = wheel.angleDelta.y;
             if (delta === 0)
-                delta = event.pixelDelta.y * 4;
+                delta = wheel.pixelDelta.y * 4;
             root.wheelAccum += delta;
             while (Math.abs(root.wheelAccum) >= 120) {
                 const dir = root.wheelAccum > 0 ? -1 : 1;
                 root.wheelAccum -= Math.sign(root.wheelAccum) * 120;
                 root.step(dir);
             }
-            event.accepted = true;
+            wheel.accepted = true;
         }
     }
 
@@ -706,8 +781,18 @@ Item {
 
         Keys.onLeftPressed: root.step(-1)
         Keys.onRightPressed: root.step(1)
-        Keys.onUpPressed: root.step(-1)
-        Keys.onDownPressed: root.step(1)
+        Keys.onUpPressed: {
+            if (root.mode === "presets" && root.hasGroups)
+                root.switchGroup(-1);
+            else
+                root.step(-1);
+        }
+        Keys.onDownPressed: {
+            if (root.mode === "presets" && root.hasGroups)
+                root.switchGroup(1);
+            else
+                root.step(1);
+        }
         Keys.onReturnPressed: event => {
             const all = root.mode === "images" && (event.modifiers & Qt.ControlModifier) !== 0;
             root.commitSelected(all);
@@ -1020,6 +1105,18 @@ Item {
 
             SlantedChip {
                 anchors.verticalCenter: parent.verticalCenter
+                visible: root.mode === "presets" && (root.hasGroups || root.currentGroup !== "")
+                text: root.groupLabel(root.currentGroup)
+                    + (root.hasGroups ? " · " + (root.groupIndex + 1) + "/" + root.presetGroups.length : "")
+                active: true
+                interactive: root.hasGroups
+                skew: root.chipSkew
+                maxWidth: 200
+                onClicked: root.switchGroup(1)
+            }
+
+            SlantedChip {
+                anchors.verticalCenter: parent.verticalCenter
                 text: root.selectedEntry?.title || root.selectedEntry?.name
                     || (root.mode === "presets" ? "No presets" : "No images")
                 active: true
@@ -1113,7 +1210,9 @@ Item {
 
             anchors.centerIn: parent
             text: root.mode === "presets"
-                ? "← → browse · Enter or Esc apply"
+                ? (root.hasGroups
+                    ? "← → browse · ↑ ↓ group · Enter or Esc apply"
+                    : "← → browse · Enter or Esc apply")
                 : "← → browse · Enter or Esc apply · Ctrl+Enter all monitors"
             color: Theme.text
             font.pixelSize: 11
@@ -1137,6 +1236,6 @@ Item {
         opened: root.presetEditorOpen
         targetScreen: root.targetScreenObj
         screens: root.screenList
-        onClosed: path => root.onEditorClosed(path)
+        onClosed: (path, group) => root.onEditorClosed(path, group)
     }
 }

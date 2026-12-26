@@ -20,6 +20,20 @@ Singleton {
     // Only the JSON presets are shown in the selector
     readonly property var presets: root.library.filter(e => e.preset)
     readonly property var enabledPresets: root.presets.filter(e => e.enabled !== false)
+    // Enabled presets by group, in preset order
+    readonly property var presetGroups: {
+        const groups = [];
+        for (const entry of root.enabledPresets) {
+            const name = (entry.group ?? "").trim();
+            let group = groups.find(g => g.name === name);
+            if (!group) {
+                group = { name: name, presets: [] };
+                groups.push(group);
+            }
+            group.presets.push(entry);
+        }
+        return groups;
+    }
     readonly property var media: root.library.filter(e => !e.preset)
     property bool scanning: false
     property bool _scanQueued: false
@@ -347,7 +361,12 @@ Singleton {
         return null;
     }
 
-    function _enqueueSave(name: string, wallpapers: var, oldPath: string, enabled: bool): void {
+    function presetsInGroup(group: string): var {
+        const name = (group ?? "").trim();
+        return root.enabledPresets.filter(e => (e.group ?? "").trim() === name);
+    }
+
+    function _enqueueSave(name: string, wallpapers: var, oldPath: string, enabled: bool, group: string): void {
         const clean = (name ?? "").trim();
         if (clean === "") {
             root.presetSaveFailed(clean, 2, "Name it to save");
@@ -357,13 +376,14 @@ Singleton {
             name: clean,
             wallpapers: wallpapers ?? ({}),
             oldPath: oldPath ?? "",
-            enabled: enabled !== false
+            enabled: enabled !== false,
+            group: (group ?? "").trim()
         }]);
         root._nextSave();
     }
 
-    function savePresetSilent(name: string, wallpapers: var, oldPath: string, enabled: bool): void {
-        root._enqueueSave(name, wallpapers, oldPath, enabled);
+    function savePresetSilent(name: string, wallpapers: var, oldPath: string, enabled: bool, group: string): void {
+        root._enqueueSave(name, wallpapers, oldPath, enabled, group);
     }
 
     function _nextSave(): void {
@@ -375,6 +395,7 @@ Singleton {
         if (req.oldPath !== "")
             args.push("--old", req.oldPath);
         args.push(req.enabled === false ? "--disabled" : "--enabled");
+        args.push("--group", req.group ?? "");
         args.push(req.name);
         const map = req.wallpapers ?? {};
         for (const key of Object.keys(map)) {
