@@ -303,11 +303,13 @@ Rectangle {
 
             VolumeControl {
                 Layout.fillWidth: true
+                wheelEnabled: false
                 node: Pipewire.defaultAudioSink
             }
 
             VolumeControl {
                 Layout.fillWidth: true
+                wheelEnabled: false
                 visible: Pipewire.defaultAudioSource !== null
                 node: Pipewire.defaultAudioSource
                 input: true
@@ -328,6 +330,7 @@ Rectangle {
 
                 PanelSlider {
                     Layout.fillWidth: true
+                    wheelEnabled: false
                     value: root.brightnessDevice?.brightness ?? 0
                     opacity: root.brightnessDevice?.ready ? 1 : 0.4
                     onMoved: v => {

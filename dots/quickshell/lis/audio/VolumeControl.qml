@@ -8,6 +8,7 @@ RowLayout {
 
     required property var node
     property bool input: false
+    property bool wheelEnabled: true
 
     readonly property real volume: node && node.audio ? node.audio.volume : 0
     readonly property bool muted: node && node.audio ? node.audio.muted : false
@@ -47,6 +48,7 @@ RowLayout {
 
     PanelSlider {
         Layout.fillWidth: true
+        wheelEnabled: root.wheelEnabled
         value: root.volume
         opacity: root.muted ? 0.4 : 1
         onMoved: v => {
