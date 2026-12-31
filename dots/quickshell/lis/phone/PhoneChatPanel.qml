@@ -300,9 +300,13 @@ PanelFrame {
                         Qt.callLater(() => chatList.positionViewAtEnd());
                     }
                 }
-                onContentYChanged: {
-                    _wasNearEnd = contentHeight <= height || contentY + height >= contentHeight - 80;
+                function _updateNearEnd(): void {
+                    // Positioned lists carry a shifted originY
+                    _wasNearEnd = atYEnd || contentHeight <= height
+                        || contentY - originY + height >= contentHeight - 80;
                 }
+                onContentYChanged: _updateNearEnd()
+                onAtYEndChanged: _updateNearEnd()
 
                 delegate: Column {
                     id: row
@@ -347,7 +351,11 @@ PanelFrame {
 
                             anchors.right: row.modelData.from_phone ? undefined : parent.right
                             anchors.left: row.modelData.from_phone ? parent.left : undefined
-                            width: Math.min(maxWidth, Math.max(116, Math.max(measureText.implicitWidth, footerRow.implicitWidth) + 24))
+                            readonly property real naturalWidth: Math.max(measureText.implicitWidth, footerRow.implicitWidth)
+                            // Measure at full width so long words don't lay out huge first
+                            width: measureText.implicitWidth > 0
+                                ? Math.min(maxWidth, Math.max(116, naturalWidth + 24))
+                                : maxWidth
                             height: bubbleCol.implicitHeight + 18
                             radius: 10
                             color: row.modelData.from_phone ? Theme.hover : Theme.fill("#242424")

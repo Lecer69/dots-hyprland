@@ -46,7 +46,7 @@ hl.config({
         border_size = 0,
         resize_on_border = true,
         no_focus_fallback = true,
-        allow_tearing = true,
+        allow_tearing = false,
 
         col = {
             active_border = "rgba(0DB7D455)",

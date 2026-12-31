@@ -21,6 +21,12 @@ PanelFrame {
     property int countdown: 0
     property string backupLua: ""
     property string backupConf: ""
+    property bool reloading: false
+    property bool appliedVrrChanged: false
+    property string cleanLua: ""
+    property bool reloadNeedsClean: false
+    property bool reloadLoadAfter: false
+    property var queuedReload: null
 
     readonly property bool changed: appliedState !== "" && JSON.stringify(monitors) !== appliedState
     readonly property var current: monitors[selected] ?? null
@@ -28,6 +34,10 @@ PanelFrame {
     readonly property var transformNames: ["Normal", "90°", "180°", "270°"]
 
     function load(): void {
+        if (root.reloading) {
+            root.reloadLoadAfter = true
+            return
+        }
         if (!reader.running) reader.running = true
     }
 
@@ -155,7 +165,50 @@ PanelFrame {
         return lines.join("\n") + "\n"
     }
 
+    // Hyprland 0.57 skips VRR-only changes on reload, so force a soft apply first
+    function nudgedLua(lua: string): string {
+        return lua.replace(/hl\.monitor\(\s*\{[\s\S]*?\}\)/g, block => {
+            if (/disabled\s*=\s*true/.test(block) || /max_avg_luminance\s*=/.test(block)) return block
+            return block.replace(/hl\.monitor\(\s*\{/, "$&\n    max_avg_luminance = -2,")
+        })
+    }
+
+    function startReload(lua: string, conf: string, nudge: bool, loadAfter: bool): void {
+        if (root.reloading) {
+            root.queuedReload = { lua: lua, conf: conf, nudge: nudge, loadAfter: loadAfter }
+            return
+        }
+        root.reloading = true
+        confFile.setText(conf)
+        const nudged = nudge ? root.nudgedLua(lua) : lua
+        root.cleanLua = lua
+        root.reloadNeedsClean = nudged !== lua
+        root.reloadLoadAfter = loadAfter
+        luaFile.setText(nudged)
+        reloader.running = true
+    }
+
+    function finishReloadPass(): void {
+        if (root.queuedReload) {
+            const next = root.queuedReload
+            root.queuedReload = null
+            root.reloading = false
+            root.startReload(next.lua, next.conf, next.nudge, next.loadAfter)
+        } else if (root.reloadNeedsClean) {
+            root.reloadNeedsClean = false
+            luaFile.setText(root.cleanLua)
+            reloader.running = true
+        } else {
+            root.reloading = false
+            if (root.reloadLoadAfter) {
+                root.reloadLoadAfter = false
+                root.load()
+            }
+        }
+    }
+
     function apply(): void {
+        if (root.reloading) return
         luaFile.reload()
         luaFile.waitForJob()
         confFile.reload()
@@ -163,9 +216,13 @@ PanelFrame {
         root.backupLua = luaFile.text()
         root.backupConf = confFile.text()
 
-        luaFile.setText(root.luaConfig())
-        confFile.setText(root.confConfig())
-        Quickshell.execDetached(["hyprctl", "reload"])
+        const prev = root.appliedState ? JSON.parse(root.appliedState) : []
+        root.appliedVrrChanged = root.monitors.some(m => {
+            const old = prev.find(p => p.name === m.name)
+            return !old || old.vrr !== m.vrr
+        })
+
+        root.startReload(root.luaConfig(), root.confConfig(), root.appliedVrrChanged, false)
         console.log("[Displays] Applied; reverting in 15s unless kept")
 
         root.confirming = true
@@ -182,11 +239,8 @@ PanelFrame {
     function revert(): void {
         countdownTimer.stop()
         root.confirming = false
-        luaFile.setText(root.backupLua)
-        confFile.setText(root.backupConf)
-        Quickshell.execDetached(["hyprctl", "reload"])
+        root.startReload(root.backupLua, root.backupConf, root.appliedVrrChanged, true)
         console.log("[Displays] Reverted")
-        reloadTimer.restart()
     }
 
     onShownChanged: if (shown && !confirming) load()
@@ -233,12 +287,11 @@ PanelFrame {
         }
     }
 
-    // Once Hyprland has applied the old config
-    Timer {
-        id: reloadTimer
+    Process {
+        id: reloader
 
-        interval: 1500
-        onTriggered: root.load()
+        command: ["hyprctl", "reload"]
+        onExited: Qt.callLater(root.finishReloadPass)
     }
 
     ColumnLayout {
@@ -584,7 +637,7 @@ PanelFrame {
 
             PanelButton {
                 visible: !root.confirming
-                enabled: root.changed
+                enabled: root.changed && !root.reloading
                 text: "Apply"
                 onClicked: root.apply()
             }
